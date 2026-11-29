@@ -61,7 +61,7 @@ Then launch the interactive TUI:
 Or use the CLI:
 
 ```bash
-goweeb --source weebcentral --range 1-10 "blue lock"
+goweeb-cli --source weebcentral --range 1-10 "blue lock"
 ```
 
 ### Container
@@ -141,7 +141,7 @@ The image is OCI-compatible and can also be used with Docker. Depending on your 
 
 ### Linux / macOS
 
-Download the archive matching your operating system (`darwin` for macOS), then make the binary executable:
+Download the archive matching your operating system (`darwin` for macOS), then make the binary executable. The CLI archive carries the binary as `goweeb-cli`, and the TUI archive as `goweeb`:
 
 ```bash
 chmod +x goweeb
@@ -209,6 +209,8 @@ When one is available:
 
 Accepting downloads the release archive, verifies it against the checksum the GitHub release API publishes for it, and replaces the running binary in place — `/usr/bin/goweeb` stays `/usr/bin/goweeb`, Windows included (a running `.exe` is renamed aside first, its leftover copy disappearing on the run after that). The replacement takes effect on the next start, and the binary directory must be writable: elevate or install to a location you can write when needed.
 
+The v4.9.0 release renamed the CLI binary inside its archives from `goweeb` to `goweeb-cli`, so a CLI older than v4.9.0 cannot self-update into v4.9.0 or later and needs one manual download in between.
+
 On the CLI, `--no-update-check` skips the check entirely, and `--version` prints the running version.
 
 ## Command-Line Interface
@@ -218,7 +220,7 @@ The CLI is useful for scripting, automation, or quickly downloading known chapte
 ### Basic syntax
 
 ```bash
-goweeb --source <provider> [options] "manga-name"
+goweeb-cli --source <provider> [options] "manga-name"
 ```
 
 `--source` is required in CLI mode.
@@ -300,7 +302,7 @@ Some providers know which volumes a work is actually split into — MangaDex and
 ```
 
 ```bash
-goweeb --source mangadex --volume 1-5 --cbz "berserk"
+goweeb-cli --source mangadex --volume 1-5 --cbz "berserk"
 ```
 
 With `--cbz`, each volume is downloaded as a single archive, `{Series} Vol. 01.cbz`: inside, every chapter keeps a zero-padded folder (mirroring the on-disk layout), with one series-wide `ComicInfo.xml` describing the volume.
@@ -354,7 +356,7 @@ The `series` layout applies to every output mode: CBZ, PDF and EPUB archives, an
 `--continue` skips chapters already downloaded in the output directory:
 
 ```bash
-goweeb --source mangadex --all --continue "one piece"
+goweeb-cli --source mangadex --all --continue "one piece"
 ```
 
 It composes with the other selection options: `--all --continue` fetches only the missing chapters, and `--range 1-100 --continue` fetches only the missing chapters within that range. In volume mode, `--volume --continue` skips a volume bundle only when every chapter it carries is already on disk, and rebuilds a partially recorded bundle whole.
@@ -437,13 +439,13 @@ Lookups never fail a download: any failure degrades to empty metadata, logged, a
 ### Download all chapters
 
 ```bash
-goweeb --source mangadex --all "one piece"
+goweeb-cli --source mangadex --all "one piece"
 ```
 
 ### Download a chapter range
 
 ```bash
-goweeb --source weebcentral --range 100-120 "jujutsu kaisen"
+goweeb-cli --source weebcentral --range 100-120 "jujutsu kaisen"
 ```
 
 ### Download the latest chapters
@@ -451,13 +453,13 @@ goweeb --source weebcentral --range 100-120 "jujutsu kaisen"
 Download the last 10 available chapters:
 
 ```bash
-goweeb --source animesama --range -10 "one piece"
+goweeb-cli --source animesama --range -10 "one piece"
 ```
 
 ### Combine options
 
 ```bash
-goweeb \
+goweeb-cli \
   --source weebcentral \
   --range 1-50 \
   --scan-dir scans \
@@ -468,7 +470,7 @@ goweeb \
 ### Use a custom provider domain
 
 ```bash
-goweeb \
+goweeb-cli \
   --source animesama \
   --domain https://example.com \
   --all \
@@ -500,7 +502,7 @@ scan/
 Example:
 
 ```bash
-goweeb \
+goweeb-cli \
   --source weebcentral \
   --all \
   --ebook-friendly \
@@ -538,7 +540,7 @@ CBZ files work with most comic readers and can be processed by tools such as [Ki
 Example:
 
 ```bash
-goweeb \
+goweeb-cli \
   --source weebcentral \
   --all \
   --cbz \
@@ -566,7 +568,7 @@ This is the format e-readers consume directly: [KOReader](https://koreader.rocks
 Example:
 
 ```bash
-goweeb \
+goweeb-cli \
   --source weebcentral \
   --all \
   --epub \

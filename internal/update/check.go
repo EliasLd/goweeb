@@ -18,6 +18,14 @@ import (
 // latestReleaseURL is tested with a local server instead.
 var latestReleaseURL = "https://api.github.com/repos/EliasLd/goweeb/releases/latest"
 
+// PackageManaged reports that a package manager produced the build
+// and owns the binary; it is stamped at build time with -ldflags
+// "-X github.com/EliasLd/goweeb/internal/update.PackageManaged=true".
+// Packaged builds are never offered to replace their own binary: the
+// check is a quiet no, like an up-to-date release, and updates come
+// from the package manager.
+var PackageManaged = false
+
 // Flavor selects the artifact group the release carries: the CLI and
 // TUI binaries are published side by side.
 type Flavor string
@@ -28,12 +36,14 @@ const (
 )
 
 // Release is the newest published release as far as the check saw,
-// with the archive of this build's platform and its published
-// checksum ready for the download step.
+// with the archive of this build's platform, its published
+// checksum, and the bare binary member name the archive carries,
+// ready for the download step.
 type Release struct {
 	Tag      string
 	AssetURL string
 	Digest   string
+	Member   string
 }
 
 // Check queries the latest GitHub release and reports it when it is
@@ -42,6 +52,10 @@ type Release struct {
 // missing artifact — is an error and callers silently skip the
 // update: the check never stands in the way of running goweeb.
 func Check(currentVersion string, flavor Flavor, log *logger.Logger) (*Release, error) {
+	if PackageManaged {
+		return nil, nil
+	}
+
 	client := &http.Client{
 		Timeout: 4 * time.Second,
 	}
@@ -114,6 +128,7 @@ func Check(currentVersion string, flavor Flavor, log *logger.Logger) (*Release, 
 		Tag:      published.TagName,
 		AssetURL: asset.BrowserDownloadURL,
 		Digest:   asset.Digest,
+		Member:   memberBase(flavor),
 	}, nil
 }
 

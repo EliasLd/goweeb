@@ -104,7 +104,7 @@ func TestOfferInstallsWhenConfirmed(t *testing.T) {
 	}
 
 	archive, digest := newBinaryArchive(t, []struct{ name, body string }{
-		{"goweeb", "NEW BINARY"},
+		{"goweeb-cli", "NEW BINARY"},
 	}, false)
 
 	url := serve(t, archive)

@@ -69,10 +69,46 @@ func TestCheckOffersANewerRelease(t *testing.T) {
 	if release.Digest != digestB {
 		t.Errorf("digest = %q", release.Digest)
 	}
+
+	if release.Member != memberBase(FlavorCLI) {
+		t.Errorf("member = %q", release.Member)
+	}
 }
 
 func TestCheckSilentWhenUpToDate(t *testing.T) {
 	newReleaseServer(t, releaseFixture("v4.6.3"))
+
+	release, err := Check("v4.6.3", FlavorCLI, nil)
+	if err != nil {
+		t.Fatalf("Check() error: %v", err)
+	}
+
+	if release != nil {
+		t.Errorf("expected no offer, got %+v", release)
+	}
+}
+
+func TestCheckSkipsPackageManagedBuilds(t *testing.T) {
+	original := PackageManaged
+
+	PackageManaged = true
+
+	t.Cleanup(func() { PackageManaged = original })
+
+	// The API must not be contacted at all: any request means the
+	// stamp was ignored.
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		t.Errorf("the package-managed build contacted %s", r.URL)
+	}))
+
+	originalURL := latestReleaseURL
+
+	latestReleaseURL = server.URL + "/latest"
+
+	t.Cleanup(func() {
+		latestReleaseURL = originalURL
+		server.Close()
+	})
 
 	release, err := Check("v4.6.3", FlavorCLI, nil)
 	if err != nil {
@@ -94,6 +130,10 @@ func TestCheckSelectsTheFlavorAsset(t *testing.T) {
 
 	if release.Digest != digestA {
 		t.Errorf("picked the wrong asset, digest = %q", release.Digest)
+	}
+
+	if release.Member != memberBase(FlavorTUI) {
+		t.Errorf("member = %q", release.Member)
 	}
 }
 
@@ -170,6 +210,16 @@ func TestArchiveName(t *testing.T) {
 				got, test.want,
 			)
 		}
+	}
+}
+
+func TestMemberBase(t *testing.T) {
+	if got := memberBase(FlavorCLI); got != "goweeb-cli" {
+		t.Errorf("memberBase(FlavorCLI) = %q", got)
+	}
+
+	if got := memberBase(FlavorTUI); got != "goweeb" {
+		t.Errorf("memberBase(FlavorTUI) = %q", got)
 	}
 }
 
