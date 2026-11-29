@@ -61,7 +61,7 @@ Lancez ensuite le TUI interactif :
 Ou utilisez le CLI :
 
 ```bash
-goweeb --source weebcentral --range 1-10 "blue lock"
+goweeb-cli --source weebcentral --range 1-10 "blue lock"
 ```
 
 ### Conteneur
@@ -141,7 +141,7 @@ L'image est compatible OCI et peut également être utilisée avec Docker. Selon
 
 ### Linux / macOS
 
-Téléchargez l'archive correspondant à votre système d'exploitation (`darwin` pour macOS), puis rendez le binaire exécutable :
+Téléchargez l'archive correspondant à votre système d'exploitation (`darwin` pour macOS), puis rendez le binaire exécutable. L'archive CLI embarque le binaire sous le nom `goweeb-cli` et l'archive TUI sous le nom `goweeb` :
 
 ```bash
 chmod +x goweeb
@@ -209,6 +209,8 @@ Lorsqu'une nouvelle version existe :
 
 Accepter télécharge l'archive de la release, la vérifie contre la somme de contrôle que l'API GitHub joint à chaque release, puis remplace le binaire en cours d'exécution à sa place — `/usr/bin/goweeb` reste `/usr/bin/goweeb`, Windows compris (le `.exe` en cours d'exécution est d'abord renommé à part, sa copie restante disparaissant au lancement suivant). Le remplacement prend effet au prochain lancement, et le dossier du binaire doit être inscriptible : élever les droits ou installer dans un emplacement inscriptible si nécessaire.
 
+La v4.9.0 a renommé le binaire CLI dans ses archives, de `goweeb` en `goweeb-cli` : un CLI antérieur à la v4.9.0 ne peut donc pas se mettre à jour lui-même vers la v4.9.0 ou plus récent, et a besoin d'un téléchargement manuel entre les deux.
+
 Avec le CLI, `--no-update-check` ignore la vérification et `--version` affiche la version en cours d'exécution.
 
 ## Interface en ligne de commande
@@ -218,7 +220,7 @@ Le CLI est utile pour les scripts, l'automatisation ou pour télécharger rapide
 ### Syntaxe de base
 
 ```bash
-goweeb --source <provider> [options] "manga-name"
+goweeb-cli --source <provider> [options] "manga-name"
 ```
 
 L'option `--source` est obligatoire en mode CLI.
@@ -300,7 +302,7 @@ Certains fournisseurs connaissent la découpe d'une œuvre en tomes — MangaDex
 ```
 
 ```bash
-goweeb --source mangadex --volume 1-5 --cbz "berserk"
+goweeb-cli --source mangadex --volume 1-5 --cbz "berserk"
 ```
 
 Avec `--cbz`, chaque tome est téléchargé sous forme d'une archive unique, `{Series} Vol. 01.cbz` : à l'intérieur, chaque chapitre garde un dossier préfixé (l'architecture disque est reflétée dans l'archive), avec un `ComicInfo.xml` décrivant le tome.
@@ -354,7 +356,7 @@ Le schéma `series` s'applique à tous les modes de sortie : archives CBZ, PDF e
 `--continue` saute les chapitres déjà téléchargés dans le dossier de sortie :
 
 ```bash
-goweeb --source mangadex --all --continue "one piece"
+goweeb-cli --source mangadex --all --continue "one piece"
 ```
 
 Elle se combine avec les autres options de sélection : `--all --continue` récupère uniquement les chapitres manquants, et `--range 1-100 --continue` récupère uniquement les chapitres manquants dans cette plage. En mode tomes, `--volume --continue` saute un tome regroupé uniquement lorsque tous ses chapitres sont déjà sur disque, et reconstruit entièrement un tome partiellement enregistré.
@@ -437,13 +439,13 @@ Les recherches ne font jamais échouer un téléchargement : tout incident se d�
 ### Télécharger tous les chapitres
 
 ```bash
-goweeb --source mangadex --all "one piece"
+goweeb-cli --source mangadex --all "one piece"
 ```
 
 ### Télécharger une plage de chapitres
 
 ```bash
-goweeb --source weebcentral --range 100-120 "jujutsu kaisen"
+goweeb-cli --source weebcentral --range 100-120 "jujutsu kaisen"
 ```
 
 ### Télécharger les derniers chapitres
@@ -451,13 +453,13 @@ goweeb --source weebcentral --range 100-120 "jujutsu kaisen"
 Télécharger les 10 derniers chapitres disponibles :
 
 ```bash
-goweeb --source animesama --range -10 "one piece"
+goweeb-cli --source animesama --range -10 "one piece"
 ```
 
 ### Combiner plusieurs options
 
 ```bash
-goweeb \
+goweeb-cli \
   --source weebcentral \
   --range 1-50 \
   --scan-dir scans \
@@ -468,7 +470,7 @@ goweeb \
 ### Utiliser un domaine personnalisé
 
 ```bash
-goweeb \
+goweeb-cli \
   --source animesama \
   --domain https://example.com \
   --all \
@@ -500,7 +502,7 @@ scan/
 Exemple :
 
 ```bash
-goweeb \
+goweeb-cli \
   --source weebcentral \
   --all \
   --ebook-friendly \
@@ -538,7 +540,7 @@ Les fichiers CBZ fonctionnent avec la plupart des lecteurs de bandes dessinées 
 Exemple :
 
 ```bash
-goweeb \
+goweeb-cli \
   --source weebcentral \
   --all \
   --cbz \
@@ -566,7 +568,7 @@ C'est le format que consomment directement les liseuses : [KOReader](https://kor
 Exemple :
 
 ```bash
-goweeb \
+goweeb-cli \
   --source weebcentral \
   --all \
   --epub \
