@@ -88,6 +88,38 @@ func TestCheckSilentWhenUpToDate(t *testing.T) {
 	}
 }
 
+func TestCheckSkipsPackageManagedBuilds(t *testing.T) {
+	original := PackageManaged
+
+	PackageManaged = true
+
+	t.Cleanup(func() { PackageManaged = original })
+
+	// The API must not be contacted at all: any request means the
+	// stamp was ignored.
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		t.Errorf("the package-managed build contacted %s", r.URL)
+	}))
+
+	originalURL := latestReleaseURL
+
+	latestReleaseURL = server.URL + "/latest"
+
+	t.Cleanup(func() {
+		latestReleaseURL = originalURL
+		server.Close()
+	})
+
+	release, err := Check("v4.6.3", FlavorCLI, nil)
+	if err != nil {
+		t.Fatalf("Check() error: %v", err)
+	}
+
+	if release != nil {
+		t.Errorf("expected no offer, got %+v", release)
+	}
+}
+
 func TestCheckSelectsTheFlavorAsset(t *testing.T) {
 	newReleaseServer(t, releaseFixture("v4.7.0"))
 
