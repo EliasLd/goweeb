@@ -75,7 +75,7 @@ func Apply(release *Release, log *logger.Logger) error {
 		return err
 	}
 
-	if err := extractBinary(archive, release.AssetURL, stage); err != nil {
+	if err := extractBinary(archive, release.AssetURL, stage, release.Member); err != nil {
 		return err
 	}
 

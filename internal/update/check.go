@@ -28,12 +28,14 @@ const (
 )
 
 // Release is the newest published release as far as the check saw,
-// with the archive of this build's platform and its published
-// checksum ready for the download step.
+// with the archive of this build's platform, its published
+// checksum, and the bare binary member name the archive carries,
+// ready for the download step.
 type Release struct {
 	Tag      string
 	AssetURL string
 	Digest   string
+	Member   string
 }
 
 // Check queries the latest GitHub release and reports it when it is
@@ -114,6 +116,7 @@ func Check(currentVersion string, flavor Flavor, log *logger.Logger) (*Release, 
 		Tag:      published.TagName,
 		AssetURL: asset.BrowserDownloadURL,
 		Digest:   asset.Digest,
+		Member:   memberBase(flavor),
 	}, nil
 }
 

@@ -13,16 +13,27 @@ import (
 	"strings"
 )
 
-// binaryBase is the bare member name the release archives carry,
-// with a Windows extension appended.
-func binaryBase() string {
+// memberBase is the bare binary member name a release archive of
+// the given flavor carries, without the Windows extension that
+// extraction appends.
+func memberBase(flavor Flavor) string {
+	if flavor == FlavorCLI {
+		return "goweeb-cli"
+	}
+
+	return "goweeb"
+}
+
+// memberName is the exact member name the archive carries on this
+// platform: the member base with a Windows extension appended.
+func memberName(member string) string {
 	extension := ""
 
 	if runtime.GOOS == "windows" {
 		extension = ".exe"
 	}
 
-	return "goweeb" + extension
+	return member + extension
 }
 
 // extractBinary stages the archive's single binary member to
@@ -31,19 +42,20 @@ func extractBinary(
 	archivePath string,
 	assetURL string,
 	stagePath string,
+	member string,
 ) error {
 	if strings.HasSuffix(assetURL, ".zip") {
-		return extractZIP(archivePath, stagePath)
+		return extractZIP(archivePath, stagePath, member)
 	}
 
-	return extractTAR(archivePath, stagePath)
+	return extractTAR(archivePath, stagePath, member)
 }
 
-// isFlatBinaryMember accepts the bare binary member only: a nested
-// or relative directory member is an unexpected layout, and a
-// traversal name is an attack.
-func isFlatBinaryMember(name string) bool {
-	if !strings.EqualFold(path.Base(name), binaryBase()) {
+// isFlatBinaryMember accepts only the expected flat binary member:
+// a nested or relative directory member is an unexpected layout,
+// and a traversal name is an attack.
+func isFlatBinaryMember(name, member string) bool {
+	if !strings.EqualFold(path.Base(name), memberName(member)) {
 		return false
 	}
 
@@ -51,7 +63,9 @@ func isFlatBinaryMember(name string) bool {
 }
 
 // extractTAR walks a gzip/tar archive for its binary member.
-func extractTAR(archivePath, stagePath string) error {
+func extractTAR(archivePath, stagePath, member string) error {
+	wanted := memberName(member)
+
 	file, err := os.Open(archivePath)
 	if err != nil {
 		return fmt.Errorf(
@@ -88,14 +102,14 @@ func extractTAR(archivePath, stagePath string) error {
 		}
 
 		if !header.FileInfo().Mode().IsRegular() ||
-			!isFlatBinaryMember(header.Name) {
+			!isFlatBinaryMember(header.Name, member) {
 			continue
 		}
 
 		if found {
 			return fmt.Errorf(
 				"the archive carries several %s members",
-				binaryBase(),
+				wanted,
 			)
 		}
 
@@ -121,7 +135,7 @@ func extractTAR(archivePath, stagePath string) error {
 	if !found {
 		return fmt.Errorf(
 			"the archive carries no %s binary",
-			binaryBase(),
+			wanted,
 		)
 	}
 
@@ -129,7 +143,9 @@ func extractTAR(archivePath, stagePath string) error {
 }
 
 // extractZIP walks a zip archive for its binary member.
-func extractZIP(archivePath, stagePath string) error {
+func extractZIP(archivePath, stagePath, member string) error {
+	wanted := memberName(member)
+
 	reader, err := zip.OpenReader(archivePath)
 	if err != nil {
 		return fmt.Errorf(
@@ -142,29 +158,29 @@ func extractZIP(archivePath, stagePath string) error {
 
 	found := false
 
-	for _, member := range reader.File {
-		if !member.FileInfo().Mode().IsRegular() ||
-			!isFlatBinaryMember(member.Name) {
+	for _, entry := range reader.File {
+		if !entry.FileInfo().Mode().IsRegular() ||
+			!isFlatBinaryMember(entry.Name, member) {
 			continue
 		}
 
 		if found {
 			return fmt.Errorf(
 				"the archive carries several %s members",
-				binaryBase(),
+				wanted,
 			)
 		}
 
-		if member.UncompressedSize64 == 0 ||
-			member.UncompressedSize64 > uint64(maxBinarySize) {
+		if entry.UncompressedSize64 == 0 ||
+			entry.UncompressedSize64 > uint64(maxBinarySize) {
 			return fmt.Errorf(
 				"the archive member %s carries an unusable size (%d)",
-				member.Name,
-				member.UncompressedSize64,
+				entry.Name,
+				entry.UncompressedSize64,
 			)
 		}
 
-		source, err := member.Open()
+		source, err := entry.Open()
 		if err != nil {
 			return fmt.Errorf(
 				"failed to open the archive member: %w",
@@ -175,7 +191,7 @@ func extractZIP(archivePath, stagePath string) error {
 		err = extractRegular(
 			source,
 			stagePath,
-			int64(member.UncompressedSize64),
+			int64(entry.UncompressedSize64),
 		)
 
 		source.Close()
@@ -190,7 +206,7 @@ func extractZIP(archivePath, stagePath string) error {
 	if !found {
 		return fmt.Errorf(
 			"the archive carries no %s binary",
-			binaryBase(),
+			wanted,
 		)
 	}
 

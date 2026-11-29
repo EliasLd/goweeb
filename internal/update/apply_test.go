@@ -153,7 +153,7 @@ func seedCurrentBinary(t *testing.T, target string) {
 	}
 }
 
-func applyRelease(t *testing.T, archivePath, digest string) error {
+func applyRelease(t *testing.T, archivePath, digest, member string) error {
 	t.Helper()
 
 	url := serve(t, archivePath)
@@ -162,6 +162,7 @@ func applyRelease(t *testing.T, archivePath, digest string) error {
 		Tag:      "v9.9.9",
 		AssetURL: url,
 		Digest:   digest,
+		Member:   member,
 	}
 
 	return Apply(release, nil)
@@ -176,7 +177,7 @@ func TestApplyReplacesTheRunningBinary(t *testing.T) {
 		{"goweeb", "NEW BINARY"},
 	}, false)
 
-	if err := applyRelease(t, archive, digest); err != nil {
+	if err := applyRelease(t, archive, digest, "goweeb"); err != nil {
 		t.Fatalf("Apply() error: %v", err)
 	}
 
@@ -212,7 +213,27 @@ func TestApplyServesAWindowsArchive(t *testing.T) {
 		{"goweeb", "NEW BINARY"},
 	}, true)
 
-	if err := applyRelease(t, archive, digest); err != nil {
+	if err := applyRelease(t, archive, digest, "goweeb"); err != nil {
+		t.Fatalf("Apply() error: %v", err)
+	}
+
+	content, _ := os.ReadFile(target)
+
+	if string(content) != "NEW BINARY" {
+		t.Errorf("target content = %q", content)
+	}
+}
+
+func TestApplyReplacesACliBinary(t *testing.T) {
+	dir := t.TempDir()
+	target := stubExecutable(t, dir)
+	seedCurrentBinary(t, target)
+
+	archive, digest := newBinaryArchive(t, []struct{ name, body string }{
+		{"goweeb-cli", "NEW BINARY"},
+	}, false)
+
+	if err := applyRelease(t, archive, digest, "goweeb-cli"); err != nil {
 		t.Fatalf("Apply() error: %v", err)
 	}
 
@@ -234,7 +255,7 @@ func TestApplyRefusesAMismatchedDigest(t *testing.T) {
 
 	wrong := fmt.Sprintf("sha256:%x", sha256.Sum256([]byte("unrelated")))
 
-	err := applyRelease(t, archive, wrong)
+	err := applyRelease(t, archive, wrong, "goweeb")
 	if err == nil {
 		t.Fatal("expected the mismatched digest to refuse the install")
 	}
@@ -261,7 +282,7 @@ func TestApplySkipsTraversalMembers(t *testing.T) {
 	}, false)
 
 	// The evil member is skipped, the real binary replaced.
-	if err := applyRelease(t, archive, digest); err != nil {
+	if err := applyRelease(t, archive, digest, "goweeb"); err != nil {
 		t.Fatalf("Apply() error: %v", err)
 	}
 
