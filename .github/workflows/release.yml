@@ -43,7 +43,7 @@ jobs:
               archive_os="macos"
             fi
 
-            local bin="goweeb${ext}"
+            local bin="goweeb-cli${ext}"
             GOOS="${os}" GOARCH="${arch}" go build -ldflags="-s -w -X github.com/EliasLd/goweeb/internal/version.Version=${VERSION}" -o "${bin}" ./cmd/goweeb-cli
 
             if [ "${os}" = "windows" ]; then
@@ -88,6 +88,11 @@ jobs:
           build_tui windows amd64 ".exe"
           build_tui darwin amd64 ""
           build_tui darwin arm64 ""
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum goweeb-* > SHA256SUMS.txt
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
