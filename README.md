@@ -139,6 +139,22 @@ The image is OCI-compatible and can also be used with Docker. Depending on your 
 3. Open PowerShell or CMD in that directory.
 4. Run the TUI or CLI executable.
 
+### One-liner (Linux / macOS)
+
+Download and install both binaries with a single command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/EliasLd/goweeb/main/install.sh | sh
+```
+
+The script detects the platform, fetches the release (the latest one by default), verifies the archives against the published checksums, and installs `goweeb` (TUI) and `goweeb-cli` (CLI) into `~/.local/bin`:
+
+- Pin a release: `GOWEEB_VERSION=v4.8.0 curl -fsSL ... | sh` (the leading `v` is optional).
+- Choose another directory: `INSTALL_DIR=/opt/goweeb curl -fsSL ... | sh`.
+- Re-running the script updates the binaries in place.
+
+The script targets Linux and macOS only; on Windows, use the archives as shown above.
+
 ### Linux / macOS
 
 Download the archive matching your operating system (`darwin` for macOS), then make the binary executable. The CLI archive carries the binary as `goweeb-cli`, and the TUI archive as `goweeb`:
