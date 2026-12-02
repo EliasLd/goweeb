@@ -39,6 +39,22 @@ func supportedProvidersList() string {
 	return strings.Join(names, ", ")
 }
 
+// providersListing renders the managed providers, one aligned
+// "ID  Label" row each, for the --list-providers option.
+func providersListing() string {
+	lines := make([]string, 0, len(source.AvailableProviders())+1)
+	lines = append(lines, "Available providers:")
+
+	for _, provider := range source.AvailableProviders() {
+		lines = append(
+			lines,
+			fmt.Sprintf("%-12s  %s", provider.ID, provider.Label),
+		)
+	}
+
+	return strings.Join(lines, "\n") + "\n"
+}
+
 // Holds parsed CLI arguments.
 type Options struct {
 	Slug      string
@@ -161,6 +177,10 @@ func configureUsage() {
 		fmt.Fprintln(out, "      Show the running version and exit")
 		fmt.Fprintln(out)
 
+		fmt.Fprintln(out, "  --list-providers")
+		fmt.Fprintln(out, "      Show the managed providers and exit")
+		fmt.Fprintln(out)
+
 		fmt.Fprintln(out, "  --no-update-check")
 		fmt.Fprintln(out, "      Skip the version update check")
 		fmt.Fprintln(out)
@@ -190,6 +210,9 @@ func ParseFlags() Options {
 		customDomain  string
 		debug         bool
 		showVersion   bool
+
+		listProviders bool
+
 		noUpdateCheck bool
 		layoutStr     string
 		cont          bool
@@ -333,6 +356,13 @@ func ParseFlags() Options {
 	)
 
 	flag.BoolVar(
+		&listProviders,
+		"list-providers",
+		false,
+		"Show the managed providers and exit",
+	)
+
+	flag.BoolVar(
 		&noUpdateCheck,
 		"no-update-check",
 		false,
@@ -343,6 +373,11 @@ func ParseFlags() Options {
 
 	if showVersion {
 		fmt.Printf("goweeb %s\n", version.String())
+		os.Exit(0)
+	}
+
+	if listProviders {
+		fmt.Print(providersListing())
 		os.Exit(0)
 	}
 
