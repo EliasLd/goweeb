@@ -262,6 +262,7 @@ Lorsque vous utilisez un titre sans guillemets, placez-le après toutes les opti
 | `--no-external-covers` | — | Désactiver la recherche de couverture en base externe (AniList) quand aucun fournisseur n'en propose. Voir [Métadonnées des œuvres](#métadonnées-des-œuvres). |
 | `--domain <url>` | `-u` | Remplacer le domaine par défaut du fournisseur sélectionné. |
 | `--version` | — | Afficher la version en cours d'exécution et quitter. |
+| `--list-providers` | — | Afficher les providers pris en charge et quitter. |
 | `--no-update-check` | — | Ignorer la vérification de mise à jour au démarrage. Voir [Mises à jour automatiques](#mises-à-jour-automatiques). |
 | `--debug` | — | Activer les logs de debug détaillés. |
 

@@ -262,6 +262,7 @@ When using an unquoted title, place it after all CLI options.
 | `--no-external-covers` | — | Disable the external database fallback (AniList) when no provider carries a work cover. See [Work metadata](#work-metadata). |
 | `--domain <url>` | `-u` | Override the selected provider's default domain. |
 | `--version` | — | Show the running version and exit. |
+| `--list-providers` | — | Print the supported providers and exit. |
 | `--no-update-check` | — | Skip the version update check on startup. See [Automatic updates](#automatic-updates). |
 | `--debug` | — | Enable verbose debug logging. |
 
