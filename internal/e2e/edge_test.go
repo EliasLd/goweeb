@@ -1,6 +1,6 @@
 package e2e
 
-// Edge-challenge detection for the live provider suite. This file is
+// Edge answer detection for the live provider suite. This file is
 // deliberately ungated: the logic is pure string matching on provider
 // errors, so it compiles and is unit-tested in the hermetic gates
 // beside its use in the -tags live flow (providers_live_test.go),
@@ -15,23 +15,28 @@ import (
 	"github.com/EliasLd/goweeb/internal/httpx"
 )
 
-// Edge challenge markers, taken from the managed challenge the
-// mangaball edge serves to flagged IP ranges (nightly report
-// 2026-11-07): the page title and the challenge script host. A real
-// provider outage never carries these markers, and goweeb cannot
-// make an edge answer them by accident: any request answered by a
-// challenge was blocked for who asked, not by what goweeb requested.
+// Edge answer markers, taken from the answers the mangaball edge
+// serves to flagged IP ranges: the managed challenge of the nightly
+// report 2026-11-07 (page title and challenge script host) and the
+// WAF block page its moved zone now answers datacenter IPs with
+// (page title). A real provider outage never carries these markers,
+// and goweeb cannot make an edge answer them by accident: any request
+// answered by one was blocked for who asked, not by what goweeb
+// requested.
 const (
 	challengeTitle = "Just a moment"
 	challengeHost  = "challenges.cloudflare.com"
+
+	blockPageTitle = "Attention Required"
 )
 
-// edgeChallenge reports whether a live call failed because the site's
-// edge served a bot-protection challenge: an answer no HTTP client
-// can produce by design, keyed to the requester's IP reputation
-// alone. From such a response nothing can be concluded about the
-// provider code under test, so the live suite skips instead of
-// failing.
+// edgeChallenge reports whether a live call failed because the
+// site's edge answered a bot-protection mitigation — a managed
+// challenge or an explicit WAF block — instead of the application:
+// answers no HTTP client can turn into the resource, keyed to the
+// requester's IP reputation alone. From them nothing can be
+// concluded about the provider code under test, so the live suite
+// skips instead of failing.
 func edgeChallenge(err error) bool {
 	if err == nil {
 		return false
@@ -47,15 +52,16 @@ func edgeChallenge(err error) bool {
 }
 
 // matchesChallengeText reports whether a message or a recorded log
-// trail identifies an edge challenge: the httpx sentinel error, the
-// managed-challenge page title or its script host. Beside the error-
-// path detector, the live suite sniffs each check's own trail with
-// it — a challenge caught mid-download never reaches the test as an
-// error, only as the run's log text.
+// trail identifies an edge mitigation: the httpx sentinel error, the
+// managed-challenge page title, its script host, or the WAF block
+// page title. Beside the error-path detector, the live suite sniffs
+// each check's own trail with it — a mitigation caught mid-download
+// never reaches the test as an error, only as the run's log text.
 func matchesChallengeText(s string) bool {
 	return strings.Contains(s, httpx.ErrEdgeChallenge.Error()) ||
 		strings.Contains(s, challengeTitle) ||
-		strings.Contains(s, challengeHost)
+		strings.Contains(s, challengeHost) ||
+		strings.Contains(s, blockPageTitle)
 }
 
 // shortEdgeMessage trims a blocked-response error to the leading
@@ -90,6 +96,26 @@ func TestEdgeChallengeRecognizesTheChallengePage(t *testing.T) {
 
 	// The skip reason stays human-sized: the header line of the
 	// answer, not the whole challenge page.
+	if got := shortEdgeMessage(blocked); len(got) > 172 {
+		t.Errorf("shortEdgeMessage() = %d bytes, want the trimmed form", len(got))
+	}
+}
+
+// The WAF block page the moved zone serves datacenter IPs with
+// (nightly rerun 2026-12-07), reduced to the identifying parts. It
+// carries none of the managed-challenge markers and no cf-mitigated
+// header: the title is the only usable fingerprint.
+func TestEdgeChallengeRecognizesTheWafBlockPage(t *testing.T) {
+	blocked := errors.New(`MangaBall title search returned status 403: ` +
+		`<!DOCTYPE html><html class="no-js ie6 oldie" lang="en-US"><head>` +
+		`<title>Attention Required! | Cloudflare</title>` +
+		`<h1 data-translate="block_headline">Sorry, you have been ` +
+		`blocked</h1>`)
+
+	if !edgeChallenge(blocked) {
+		t.Error("expected the WAF block page to be recognized")
+	}
+
 	if got := shortEdgeMessage(blocked); len(got) > 172 {
 		t.Errorf("shortEdgeMessage() = %d bytes, want the trimmed form", len(got))
 	}
@@ -159,6 +185,12 @@ func TestMatchesChallengeText(t *testing.T) {
 		{
 			name:    "challenge script host",
 			trail:   "script-src https://challenges.cloudflare.com",
+			matches: true,
+		},
+		{
+			name: "WAF block page title",
+			trail: "MangaBall title search returned status 403: " +
+				"<title>Attention Required! | Cloudflare</title>",
 			matches: true,
 		},
 		{

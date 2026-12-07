@@ -15,12 +15,13 @@
 // maintenance data; when a provider's first hit makes this check
 // false-alarm, tune the query.
 //
-// An edge that answers with a bot-protection challenge instead of
-// the API (Cloudflare's managed "Just a moment…" page) says nothing
-// about the provider: the challenge is unanswerable by design and
-// keyed to the requester's IP reputation. Those subtests skip with
-// a short reason (see edgeChallenge in edge_test.go) instead of
-// failing the nightly red for something no HTTP client can answer.
+// An edge that answers with a bot-protection mitigation instead of
+// the API says nothing about the provider: a managed challenge
+// ("Just a moment…") is unanswerable by design and an outright WAF
+// block ("Attention Required!") is an explicit refusal — both keyed
+// to the requester's IP reputation. Those subtests skip with a short
+// reason (see edgeChallenge in edge_test.go) instead of failing the
+// nightly red for something no HTTP client can answer.
 package e2e
 
 import (
