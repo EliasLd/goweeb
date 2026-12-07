@@ -116,7 +116,7 @@ L'image est compatible OCI et peut également être utilisée avec Docker. Selon
 | WeebCentral | Anglais | https://weebcentral.com |
 | MangaDex | Multilingue | https://mangadex.org |
 | MangaDot | Anglais | https://mangadot.net |
-| MangaBall | Multilingue | https://mangaball.com |
+| MangaBall | Multilingue | https://mangaball.net |
 | Mangavyvy | Anglais | https://mangavyvy.com |
 | MangaTaro | Anglais | https://mangataro.org |
 | Toonkotsu | Anglais | https://toonkotsu.com |

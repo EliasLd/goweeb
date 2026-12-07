@@ -67,12 +67,12 @@ func TestChapterIDsFromURL(t *testing.T) {
 	}{
 		{
 			name: "canonical single-source chapter",
-			url:  "https://mangaball.com/chapter-detail/685d80ded41ee75a90bbadd1",
+			url:  "https://mangaball.net/chapter-detail/685d80ded41ee75a90bbadd1",
 			want: []string{"685d80ded41ee75a90bbadd1"},
 		},
 		{
 			name: "multi-source entry with joined ids",
-			url: "https://mangaball.com/chapter-detail/" +
+			url: "https://mangaball.net/chapter-detail/" +
 				"685d80ded41ee75a90bbadd1,6a2cb5f4b617755de80cde3b",
 			want: []string{
 				"685d80ded41ee75a90bbadd1",
@@ -81,17 +81,17 @@ func TestChapterIDsFromURL(t *testing.T) {
 		},
 		{
 			name: "trailing slash",
-			url:  "https://mangaball.com/chapter-detail/685d80ded41ee75a90bbadd1/",
+			url:  "https://mangaball.net/chapter-detail/685d80ded41ee75a90bbadd1/",
 			want: []string{"685d80ded41ee75a90bbadd1"},
 		},
 		{
 			name:    "wrong first segment",
-			url:     "https://mangaball.com/title-detail/685d80ded41ee75a90bbadd1",
+			url:     "https://mangaball.net/title-detail/685d80ded41ee75a90bbadd1",
 			wantErr: true,
 		},
 		{
 			name:    "no ids",
-			url:     "https://mangaball.com/chapter-detail/,",
+			url:     "https://mangaball.net/chapter-detail/,",
 			wantErr: true,
 		},
 		{
