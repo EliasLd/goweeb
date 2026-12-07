@@ -10,7 +10,7 @@ import (
 	sourcetypes "github.com/EliasLd/goweeb/internal/source/types"
 )
 
-const defaultDomain = "https://mangaball.com"
+const defaultDomain = "https://mangaball.net"
 
 type Provider struct {
 	domain string

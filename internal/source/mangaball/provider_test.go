@@ -17,12 +17,12 @@ func TestNew(t *testing.T) {
 	}{
 		{
 			name:     "default domain",
-			expected: "https://mangaball.com",
+			expected: "https://mangaball.net",
 		},
 		{
 			name:         "whitespace falls back to default",
 			customDomain: "   ",
-			expected:     "https://mangaball.com",
+			expected:     "https://mangaball.net",
 		},
 		{
 			name:         "custom domain is trimmed",
@@ -141,7 +141,7 @@ func listingResponse(
 	return `{"status":"success","code":200,"data":` +
 		rowsJSON +
 		`,"available_languages":["en","fr"],` +
-		`"pagination":{"page":1,"limit":5000,"total":1,"total_pages":1}}`
+		`"pagination":{"page":1,"limit":997,"total":1,"total_pages":1}}`
 }
 
 func TestListScanPaths(t *testing.T) {
@@ -387,13 +387,13 @@ func TestGetPageImageURLsInvalidEntryURL(t *testing.T) {
 }
 
 func TestImageRequestHeaders(t *testing.T) {
-	provider := New("https://mangaball.com/")
+	provider := New("https://mangaball.net/")
 
 	headers := provider.ImageRequestHeaders()
 
 	// The storage CDNs require the site's origin as referer and
 	// reject the bare default user agent.
-	if headers["Referer"] != "https://mangaball.com/" {
+	if headers["Referer"] != "https://mangaball.net/" {
 		t.Errorf("referer = %q, want the site origin", headers["Referer"])
 	}
 

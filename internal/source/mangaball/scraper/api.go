@@ -50,7 +50,7 @@ func parseBaseDomain(domain string) (*url.URL, error) {
 // dashes) starts at the first one. Without a slug, the whole segment is
 // the title ID.
 //
-// For example, given https://mangaball.com/title-detail/6851544a702284f8341782f2-berserk,
+// For example, given https://mangaball.net/title-detail/6851544a702284f8341782f2-berserk,
 // this returns 6851544a702284f8341782f2.
 func TitleIDFromURL(workURL string) (string, error) {
 	workURL = strings.TrimSpace(workURL)

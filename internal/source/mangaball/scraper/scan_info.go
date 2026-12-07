@@ -14,10 +14,12 @@ import (
 const (
 	chapterListingPath = "/api/v1/title/chapter-listing"
 
-	// The API answers every page size, but caps single pages
-	// server-side (verified at 5000). Long-running titles span
-	// several pages, so the listing walk loops until exhausted.
-	listingPageLimit = 5000
+	// The API answers any page size, but the zone's WAF sends a
+	// Cloudflare block page for the big round values scrapers ask:
+	// 500, 1000 and 5000 are blocked, 999 passes. The listing walk
+	// loops until exhausted, so the size only trades pages against
+	// bytes.
+	listingPageLimit = 997
 
 	// Safety cap against a listing API that would claim unreasonably
 	// many pages: 20 pages carry ~100k chapter rows.

@@ -18,7 +18,7 @@ func listingResponse(rowsJSON string, total int) string {
 	return fmt.Sprintf(
 		`{"status":"success","code":200,"data":`+rowsJSON+
 			`,"available_languages":["en","fr"],`+
-			`"pagination":{"page":1,"limit":5000,"total":%d,"total_pages":1}}`,
+			`"pagination":{"page":1,"limit":997,"total":%d,"total_pages":1}}`,
 		total,
 	)
 }
@@ -149,7 +149,7 @@ func TestGetLanguagePathsCountsDistinctNumbers(
 	}
 
 	if got := query.Get("limit"); got != strconv.Itoa(listingPageLimit) {
-		t.Errorf("limit = %q, want the largest page the API accepts", got)
+		t.Errorf("limit = %q, want the configured listing page size", got)
 	}
 
 	if got := query.Get("language"); got != "" {
@@ -320,32 +320,32 @@ func TestTitleIDFromURL(t *testing.T) {
 	}{
 		{
 			name:    "canonical title page",
-			workURL: "https://mangaball.com/title-detail/6851544a702284f8341782f2-berserk",
+			workURL: "https://mangaball.net/title-detail/6851544a702284f8341782f2-berserk",
 			want:    "6851544a702284f8341782f2",
 		},
 		{
 			name:    "slug with dashes",
-			workURL: "https://mangaball.com/title-detail/68516a86702284f83417c943-childhood-friend-complex",
+			workURL: "https://mangaball.net/title-detail/68516a86702284f83417c943-childhood-friend-complex",
 			want:    "68516a86702284f83417c943",
 		},
 		{
 			name:    "no slug",
-			workURL: "https://mangaball.com/title-detail/68516a86702284f83417c943",
+			workURL: "https://mangaball.net/title-detail/68516a86702284f83417c943",
 			want:    "68516a86702284f83417c943",
 		},
 		{
 			name:    "trailing slash",
-			workURL: "https://mangaball.com/title-detail/68516a86702284f83417c943-berserk/",
+			workURL: "https://mangaball.net/title-detail/68516a86702284f83417c943-berserk/",
 			want:    "68516a86702284f83417c943",
 		},
 		{
 			name:    "wrong first segment",
-			workURL: "https://mangaball.com/chapter-detail/68516a86702284f83417c943",
+			workURL: "https://mangaball.net/chapter-detail/68516a86702284f83417c943",
 			wantErr: true,
 		},
 		{
 			name:    "missing id",
-			workURL: "https://mangaball.com/title-detail/",
+			workURL: "https://mangaball.net/title-detail/",
 			wantErr: true,
 		},
 		{
