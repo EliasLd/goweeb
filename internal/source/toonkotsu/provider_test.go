@@ -63,43 +63,34 @@ func TestName(t *testing.T) {
 }
 
 func TestSearch(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(
-		func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
+	provider := newTestProvider(t, map[string]http.HandlerFunc{
+		"/api/search": jsonRoute(
+			`{"items":[{"id":"wqk4fp95b","title":"Black Clover",` +
+				`"cover":"9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg"}]}`,
+		),
+	})
 
-			_, _ = fmt.Fprint(w, `{"items":[`+
-				`{"code":"bm0ssx","slug":"jujutsu-kaisen","title":"Jujutsu Kaisen","cover":"/cdn/c/jjk.webp"},`+
-				`{"code":"z9k1","slug":"berserk","title":"Berserk","cover":""}]`+
-				`,"total":2,"hasNextPage":false}`)
-		},
-	))
-	defer server.Close()
-
-	provider := New(server.URL)
-
-	results, err := provider.Search("jujutsu", nil)
+	results, err := provider.Search("black clover", nil)
 	if err != nil {
 		t.Fatalf("Search() error: %v", err)
 	}
 
-	if len(results) != 2 {
-		t.Fatalf("expected 2 results, got %d", len(results))
+	if len(results) != 1 {
+		t.Fatalf("expected 1 result, got %d", len(results))
 	}
 
-	if results[0].Title != "Jujutsu Kaisen" {
-		t.Errorf("unexpected title: %q", results[0].Title)
+	if results[0].Title != "Black Clover" ||
+		results[0].URL != provider.domain+"/manga/wqk4fp95b" {
+		t.Errorf(
+			"unexpected result: %q / %q",
+			results[0].Title,
+			results[0].URL,
+		)
 	}
 
-	if results[0].URL != server.URL+"/title/bm0ssx-jujutsu-kaisen" {
-		t.Errorf("unexpected url: %q", results[0].URL)
-	}
-
-	if results[0].CoverURL != server.URL+"/cdn/c/jjk.webp" {
+	if results[0].CoverURL !=
+		provider.domain+"/api/cover/wqk4fp95b/9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg" {
 		t.Errorf("unexpected cover: %q", results[0].CoverURL)
-	}
-
-	if results[1].CoverURL != "" {
-		t.Errorf("unexpected cover: %q", results[1].CoverURL)
 	}
 }
 
@@ -200,27 +191,29 @@ var _ sourcetypes.ImageRequestConfigurer = New("")
 
 func TestWorkMetadata(t *testing.T) {
 	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/cdn/v1/series/bm0ssx": seriesRoute(`{
-			"series": {
-				"authors": ["AKUTAMI Gege"],
-				"tags": ["Action", "Supernatural"],
-				"description": "A curse-filled school story.",
-				"cover": "/cdn/c/bibd7/muxe4yt6/460.webp",
-				"year": 2018,
-				"originalLanguage": "ja"
-			}
-		}`),
+		"/api/titles": jsonRoute(`{"items":[{` +
+			`"id":"wqk4fp95b",` +
+			`"title":"Black Clover",` +
+			`"cover":"9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg",` +
+			`"authors":["Yuuki Tabata"],` +
+			`"artists":["Yuuki Tabata"],` +
+			`"tagNames":["Action","Supernatural"],` +
+			`"originalLanguage":"ja",` +
+			`"year":2015}]}`),
+		"/manga/wqk4fp95b": textRoute(
+			`<meta property="og:description" content="Young Asta was born with no magic ability.">`,
+		),
 	})
 
 	metadata, err := provider.WorkMetadata(
-		provider.domain+"/title/bm0ssx-jujutsu-kaisen",
+		provider.domain+"/title/wqk4fp95b-black-clover",
 		nil,
 	)
 	if err != nil {
 		t.Fatalf("WorkMetadata() error: %v", err)
 	}
 
-	if metadata.Author != "AKUTAMI Gege" {
+	if metadata.Author != "Yuuki Tabata" {
 		t.Errorf("author = %q", metadata.Author)
 	}
 
@@ -228,12 +221,17 @@ func TestWorkMetadata(t *testing.T) {
 		t.Errorf("tags = %+v", metadata.Tags)
 	}
 
-	if metadata.Year != 2018 {
+	if metadata.Year != 2015 {
 		t.Errorf("year = %d", metadata.Year)
 	}
 
-	if metadata.CoverURL != provider.domain+"/cdn/c/bibd7/muxe4yt6/460.webp" {
+	if metadata.CoverURL !=
+		provider.domain+"/api/cover/wqk4fp95b/9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg" {
 		t.Errorf("cover = %q", metadata.CoverURL)
+	}
+
+	if metadata.Description != "Young Asta was born with no magic ability." {
+		t.Errorf("description = %q", metadata.Description)
 	}
 }
 
@@ -521,5 +519,21 @@ func TestListEntriesInvalidWorkURL(t *testing.T) {
 	)
 	if err == nil {
 		t.Fatal("expected an error for an unexpected work URL")
+	}
+}
+
+func jsonRoute(body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		_, _ = fmt.Fprint(w, body)
+	}
+}
+
+func textRoute(body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+		_, _ = fmt.Fprint(w, body)
 	}
 }

@@ -1,71 +1,81 @@
 package toonkotsuscraper
 
 import (
-	"encoding/json"
-	"fmt"
+	"bytes"
 	"strings"
 
 	"github.com/EliasLd/goweeb/internal/logger"
 	sourcetypes "github.com/EliasLd/goweeb/internal/source/types"
+	"github.com/PuerkitoBio/goquery"
 )
 
-// seriesMetadataRecord carries only the metadata fields of the
-// series record. Listings decode their own struct, so a payload shape
-// drifting here cannot take the catalogue walk down with it.
-type seriesMetadataRecord struct {
-	Authors          []string `json:"authors"`
-	Artists          []string `json:"artists"`
-	Description      string   `json:"description"`
-	Cover            string   `json:"cover"`
-	Tags             []string `json:"tags"`
-	OriginalLanguage string   `json:"originalLanguage"`
-	Year             int      `json:"year"`
-}
-
-// seriesMetadata wraps the record the same way the payload does:
-// the metadata fields sit nested under the series key.
-type seriesMetadata struct {
-	Series seriesMetadataRecord `json:"series"`
-}
-
-// GetWorkMetadata reads one work's free metadata off its series
-// payload: the people, facts and description readers recognize, plus
-// the cover the metadata flow renders as a card. The cover source is
-// stamped by the app's metadata flow itself.
+// GetWorkMetadata reads one work's metadata: the structured fields
+// off the title record, plus the description off the work page's
+// OpenGraph meta. The record carries no description, and the full
+// text rides the page's flight payload in a shape only the site's
+// own scripts parse — the meta tag is the stable copy, truncated by
+// the site with an ellipsis.
 func GetWorkMetadata(
 	domain string,
-	code string,
+	titleID string,
 	log *logger.Logger,
 ) (sourcetypes.Metadata, error) {
-	body, err := callAPI(
-		domain,
-		"series metadata",
-		seriesPath+code,
-		nil,
-		log,
-	)
+	record, err := GetTitleRecord(domain, titleID, log)
 	if err != nil {
 		return sourcetypes.Metadata{}, err
 	}
 
-	var payload seriesMetadata
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return sourcetypes.Metadata{}, fmt.Errorf(
-			"failed to decode toonkotsu series metadata %s: %w",
-			code,
-			err,
-		)
+	return sourcetypes.Metadata{
+		Author:           joinNames(record.Authors),
+		Artist:           joinNames(record.Artists),
+		CoverURL:         coverURL(domain, record),
+		Description:      workDescription(domain, titleID, log),
+		Tags:             cleanTagList(record.Tags),
+		OriginalLanguage: strings.TrimSpace(record.OriginalLanguage),
+		Year:             record.Year,
+	}, nil
+}
+
+// workDescription reads the work page's og:description meta tag.
+// The description is a nicety, not a list the flow depends on: a
+// page (or tag) that fails leaves it empty.
+func workDescription(
+	domain string,
+	titleID string,
+	log *logger.Logger,
+) string {
+	body, err := callPage(
+		domain,
+		"work page",
+		"/manga/"+titleID,
+		log,
+	)
+	if err != nil {
+		if log != nil {
+			log.Debug(
+				"Reading the toonkotsu work page %s failed: %v\n",
+				titleID,
+				err,
+			)
+		}
+
+		return ""
 	}
 
-	return sourcetypes.Metadata{
-		Author:           joinNames(payload.Series.Authors),
-		Artist:           joinNames(payload.Series.Artists),
-		CoverURL:         absoluteURL(domain, payload.Series.Cover),
-		Description:      strings.TrimSpace(payload.Series.Description),
-		Tags:             cleanTagList(payload.Series.Tags),
-		OriginalLanguage: strings.TrimSpace(payload.Series.OriginalLanguage),
-		Year:             payload.Series.Year,
-	}, nil
+	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(body))
+	if err != nil {
+		if log != nil {
+			log.Debug("Parsing the toonkotsu work page %s failed: %v\n", titleID, err)
+		}
+
+		return ""
+	}
+
+	description := strings.TrimSpace(
+		doc.Find(`meta[property="og:description"]`).AttrOr("content", ""),
+	)
+
+	return description
 }
 
 // joinNames renders the payload's people arrays the way the other

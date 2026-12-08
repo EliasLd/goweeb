@@ -1,158 +1,166 @@
 package toonkotsuscraper
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
-func TestWorkCodeFromURL(t *testing.T) {
-	cases := []struct {
+func TestGetTitleRecord(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(
+		w http.ResponseWriter,
+		_ *http.Request,
+	) {
+		_, _ = fmt.Fprint(w, `{"items":[{`+
+			`"id":"wqk4fp95b",`+
+			`"title":"Black Clover",`+
+			`"cover":"9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg",`+
+			`"authors":["Yuuki Tabata"],`+
+			`"artists":["Yuuki Tabata"],`+
+			`"tagNames":["Action","Fantasy"],`+
+			`"originalLanguage":"ja",`+
+			`"year":2015,`+
+			`"chapters":393,`+
+			`"suggestive":true,`+
+			`"editions":{"o":"a8ce3755"}}]}`)
+	}))
+	t.Cleanup(server.Close)
+
+	record, err := GetTitleRecord(server.URL, "wqk4fp95b", nil)
+	if err != nil {
+		t.Fatalf("GetTitleRecord() error: %v", err)
+	}
+
+	if record.Title != "Black Clover" || record.Year != 2015 || record.Chapters != 393 {
+		t.Errorf("unexpected record: %+v", record)
+	}
+
+	if len(record.Tags) != 2 {
+		t.Errorf("tags = %+v", record.Tags)
+	}
+
+	if record.Cover == nil || *record.Cover != "9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg" {
+		t.Errorf("cover = %v", record.Cover)
+	}
+
+	// The record fetches by id, not by whatever else arrives.
+	if record.Adult != nil && *record.Adult {
+		t.Error("expected the record to stay with the clean flow")
+	}
+}
+
+func TestGetTitleRecordUnknownWork(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(
+		w http.ResponseWriter,
+		_ *http.Request,
+	) {
+		_, _ = fmt.Fprint(w, `{"items":[]}`)
+	}))
+	t.Cleanup(server.Close)
+
+	_, err := GetTitleRecord(server.URL, "wlonely1", nil)
+	if err == nil || !strings.Contains(err.Error(), "is unknown") {
+		t.Fatalf("error = %v, want an unknown-record failure", err)
+	}
+}
+
+func TestWorkIDFromURL(t *testing.T) {
+	tests := []struct {
 		name    string
 		workURL string
-		code    string
+		want    string
 		wantErr bool
 	}{
 		{
-			name:    "site-canonical URL",
-			workURL: "https://toonkotsu.com/title/bm0ssx-jujutsu-kaisen",
-			code:    "bm0ssx",
-		},
-		{
-			name:    "slug with hyphens keeps the first segment",
-			workURL: "https://toonkotsu.com/title/abc123-one-piece-color-edition",
-			code:    "abc123",
-		},
-		{
-			name:    "code only",
-			workURL: "https://toonkotsu.com/title/bm0ssx",
-			code:    "bm0ssx",
-		},
-		{
-			name:    "query and fragment are tolerated",
-			workURL: "https://toonkotsu.com/title/abc123-work?x=1#frag",
-			code:    "abc123",
-		},
-		{
-			name:    "wrong path",
-			workURL: "https://toonkotsu.com/manga/abc123-work",
-			wantErr: true,
-		},
-		{
-			name:    "empty code",
-			workURL: "https://toonkotsu.com/title/-work-slug",
-			wantErr: true,
+			name:    "canonical title page",
+			workURL: "https://toonkotsu.com/manga/wqk4fp95b",
+			want:    "wqk4fp95b",
 		},
 		{
 			name:    "trailing slash",
-			workURL: "https://toonkotsu.com/title/abc123-work/",
-			code:    "abc123",
+			workURL: "https://toonkotsu.com/manga/wqk4fp95b/",
+			want:    "wqk4fp95b",
+		},
+		{
+			name:    "pre-relaunch title URL",
+			workURL: "https://toonkotsu.com/title/wqk4fp95b-black-clover",
+			want:    "wqk4fp95b",
+		},
+		{
+			name:    "pre-relaunch URL, slug with dashes",
+			workURL: "https://toonkotsu.com/title/wqk4fp95b-black-clover-tv-2",
+			want:    "wqk4fp95b",
+		},
+		{
+			name:    "wrong path segment",
+			workURL: "https://toonkotsu.com/wrong/wqk4fp95b",
+			wantErr: true,
+		},
+		{
+			name:    "no id",
+			workURL: "https://toonkotsu.com/manga/",
+			wantErr: true,
+		},
+		{
+			name:    "shorter path",
+			workURL: "https://toonkotsu.com/manga",
+			wantErr: true,
+		},
+		{
+			name:    "invalid URL",
+			workURL: "://toonkotsu.com/manga/wqk4fp95b",
+			wantErr: true,
 		},
 	}
 
-	for _, testCase := range cases {
+	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			code, err := WorkCodeFromURL(testCase.workURL)
+			got, err := WorkIDFromURL(testCase.workURL)
 
 			if testCase.wantErr {
 				if err == nil {
-					t.Fatalf(
-						"WorkCodeFromURL(%q) = %q, want error",
-						testCase.workURL,
-						code,
-					)
+					t.Fatalf("expected an error, got id %q", got)
 				}
 
 				return
 			}
 
 			if err != nil {
-				t.Fatalf(
-					"WorkCodeFromURL(%q) error: %v",
-					testCase.workURL,
-					err,
-				)
+				t.Fatalf("WorkIDFromURL() error: %v", err)
 			}
 
-			if code != testCase.code {
-				t.Errorf(
-					"WorkCodeFromURL(%q) = %q, want %q",
-					testCase.workURL,
-					code,
-					testCase.code,
-				)
+			if got != testCase.want {
+				t.Errorf("id = %q, want %q", got, testCase.want)
 			}
 		})
 	}
 }
 
-func TestGetSeriesDecodesNullAndFractionalNumbers(t *testing.T) {
-	server := newSeriesServer(t, "onepiece", `{"series":{"title":"One Piece"},"chapters":[`+
-		`{"id":4581681,"n":1,"label":"Romance Dawn","alts":[{"id":4581682}]},`+
-		`{"id":4581683,"n":1043.1,"label":"Captain","alts":[]},`+
-		`{"id":4581684,"n":null,"label":"Volume 112","alts":[]}]}`)
-
-	series, err := GetSeries(server.URL, "onepiece", testDiscardLogger())
-	if err != nil {
-		t.Fatalf("GetSeries() error: %v", err)
+func TestCoverURL(t *testing.T) {
+	record := titleRecord{
+		ID:    "wqk4fp95b",
+		Title: "Black Clover",
 	}
 
-	if series.Series.Title != "One Piece" {
-		t.Errorf("unexpected series title: %q", series.Series.Title)
+	// A record without a cover carries none.
+	if url := coverURL("https://toonkotsu.com", record); url != "" {
+		t.Errorf("unexpected cover for a coverless record: %q", url)
 	}
 
-	if len(series.Chapters) != 3 {
-		t.Fatalf("expected 3 rows, got %d", len(series.Chapters))
+	blank := record
+	blankValue := ""
+	blank.Cover = &blankValue
+	if url := coverURL("https://toonkotsu.com", blank); url != "" {
+		t.Errorf("unexpected cover for a blank cover name: %q", url)
 	}
 
-	// json.Number keeps the exact literal, null decodes as nil.
-	if series.Chapters[1].N == nil || series.Chapters[1].N.String() != "1043.1" {
-		t.Errorf(
-			"row n = %v, want the exact decimal",
-			series.Chapters[1].N,
-		)
-	}
-
-	if series.Chapters[2].N != nil {
-		t.Errorf("row n = %v, want nil", series.Chapters[2].N)
-	}
-}
-
-func TestGetSeriesDecodesIdsOfBothShapes(t *testing.T) {
-	// Rows and alternates deliver numeric ids today; the decoder
-	// tolerates string ids so a payload change cannot drop rows.
-	server := newSeriesServer(t, "mixed", `{"series":{"title":"M"},"chapters":[`+
-		`{"id":4581691,"n":1,"label":"One","alts":[{"id":4581692},{"id":"alt-text"}]},`+
-		`{"id":"4581693","n":2,"label":"Two","alts":[]}]}`)
-
-	series, err := GetSeries(server.URL, "mixed", testDiscardLogger())
-	if err != nil {
-		t.Fatalf("GetSeries() error: %v", err)
-	}
-
-	if string(series.Chapters[0].ID) != "4581691" {
-		t.Errorf("numeric id = %q", series.Chapters[0].ID)
-	}
-
-	if len(series.Chapters[0].Alts) != 2 ||
-		string(series.Chapters[0].Alts[0].ID) != "4581692" ||
-		string(series.Chapters[0].Alts[1].ID) != "alt-text" {
-		t.Errorf("unexpected alts: %+v", series.Chapters[0].Alts)
-	}
-
-	if string(series.Chapters[1].ID) != "4581693" {
-		t.Errorf("string id = %q", series.Chapters[1].ID)
-	}
-}
-
-func TestGetSeriesMalformedPayload(t *testing.T) {
-	server := newSeriesServer(t, "bad", `{"series":{"title":"X"},"chapters":[`)
-
-	_, err := GetSeries(server.URL, "bad", testDiscardLogger())
-	if err == nil {
-		t.Fatal("expected a decode error")
-	}
-
-	if !strings.Contains(err.Error(), "failed to decode toonkotsu series bad") {
-		t.Errorf("expected the decode error, got %v", err)
+	full := record
+	fullValue := "9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg"
+	full.Cover = &fullValue
+	if url := coverURL("https://toonkotsu.com", full); url !=
+		"https://toonkotsu.com/api/cover/wqk4fp95b/9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg" {
+		t.Errorf("cover = %q", url)
 	}
 }
