@@ -1,119 +1,160 @@
 package toonkotsuscraper
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
 func TestGetWorkMetadata(t *testing.T) {
-	server := newSeriesServer(t, "bm0ssx", `{
-		"series": {
-			"authors": ["AKUTAMI Gege"],
-			"artists": null,
-			"description": " Although Yuji Itadori looks like your average teenager... ",
-			"cover": "/cdn/c/bibd7/muxe4yt6/460.webp",
-			"tags": ["Action", " ", "Supernatural"],
-			"originalLanguage": "ja",
-			"year": 2018,
-			"status": "Complete"
-		},
-		"chapters": []
-	}`)
+	server := httptest.NewServer(http.HandlerFunc(func(
+		w http.ResponseWriter,
+		r *http.Request,
+	) {
+		if r.URL.Path == "/api/titles" {
+			_, _ = fmt.Fprint(w, `{"items":[{`+
+				`"id":"wqk4fp95b",`+
+				`"title":"Black Clover",`+
+				`"cover":"9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg",`+
+				`"authors":["Yuuki Tabata"],`+
+				`"artists":["Yuuki Tabata"],`+
+				`"tagNames":["Action","Supernatural"],`+
+				`"originalLanguage":"ja",`+
+				`"year":2015}]}`)
 
-	metadata, err := GetWorkMetadata(
-		server.URL,
-		"bm0ssx",
-		testDiscardLogger(),
-	)
+			return
+		}
+
+		if r.URL.Path == "/manga/wqk4fp95b" {
+			_, _ = fmt.Fprint(w, `<html><head>`+
+				`<meta property="og:title" content="Black Clover">`+
+				`<meta property="og:description" content="Young Asta was born with no magic ability.">`+
+				`</head><body></body></html>`)
+
+			return
+		}
+
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(server.Close)
+
+	metadata, err := GetWorkMetadata(server.URL, "wqk4fp95b", nil)
 	if err != nil {
 		t.Fatalf("GetWorkMetadata() error: %v", err)
 	}
 
-	if metadata.Author != "AKUTAMI Gege" {
-		t.Errorf("author = %q", metadata.Author)
+	if metadata.Author != "Yuuki Tabata" || metadata.Artist != "Yuuki Tabata" {
+		t.Errorf("people = %q / %q", metadata.Author, metadata.Artist)
 	}
 
-	if metadata.Artist != "" {
-		t.Errorf("artist = %q, want empty", metadata.Artist)
-	}
-
-	if metadata.Description != "Although Yuji Itadori looks like your average teenager..." {
+	if metadata.Description != "Young Asta was born with no magic ability." {
 		t.Errorf("description = %q", metadata.Description)
 	}
 
-	if metadata.CoverURL != server.URL+"/cdn/c/bibd7/muxe4yt6/460.webp" {
+	if metadata.CoverURL !=
+		server.URL+"/api/cover/wqk4fp95b/9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg" {
 		t.Errorf("cover = %q", metadata.CoverURL)
 	}
 
-	if len(metadata.Tags) != 2 || metadata.Tags[0] != "Action" {
-		t.Errorf("tags = %+v", metadata.Tags)
-	}
-
-	if metadata.OriginalLanguage != "ja" {
-		t.Errorf("original language = %q", metadata.OriginalLanguage)
-	}
-
-	if metadata.Year != 2018 {
-		t.Errorf("year = %d", metadata.Year)
-	}
-
-	if !metadata.Known() {
-		t.Error("expected the metadata to be recognized as known")
+	if len(metadata.Tags) != 2 || metadata.Year != 2015 || metadata.OriginalLanguage != "ja" {
+		t.Errorf("facts = %+v", metadata)
 	}
 }
 
 func TestGetWorkMetadataJoinsSeveralPeople(t *testing.T) {
-	server := newSeriesServer(t, "pair", `{
-		"series": {
-			"authors": [" Writer ", "", "Second Author"],
-			"artists": ["Penciller"]
-		}
-	}`)
+	server := httptest.NewServer(http.HandlerFunc(func(
+		w http.ResponseWriter,
+		r *http.Request,
+	) {
+		if r.URL.Path == "/api/titles" {
+			_, _ = fmt.Fprint(w, `{"items":[{"id":"wduo1","authors":["A One","B Two"],"artists":[" ","B Two"]}]}`)
 
-	metadata, err := GetWorkMetadata(
-		server.URL,
-		"pair",
-		testDiscardLogger(),
-	)
+			return
+		}
+
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(server.Close)
+
+	metadata, err := GetWorkMetadata(server.URL, "wduo1", nil)
 	if err != nil {
 		t.Fatalf("GetWorkMetadata() error: %v", err)
 	}
 
-	if metadata.Author != "Writer, Second Author" {
+	if metadata.Author != "A One, B Two" {
 		t.Errorf("author = %q", metadata.Author)
 	}
 
-	if metadata.Artist != "Penciller" {
+	// Blank names never join the line.
+	if metadata.Artist != "B Two" {
 		t.Errorf("artist = %q", metadata.Artist)
 	}
 }
 
-func TestGetWorkMetadataToleratesEmptyPayload(t *testing.T) {
-	server := newSeriesServer(t, "blank", `{"series":{},"chapters":[]}`)
+func TestGetWorkMetadataToleratesAPageFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(
+		w http.ResponseWriter,
+		r *http.Request,
+	) {
+		if r.URL.Path == "/api/titles" {
+			_, _ = fmt.Fprint(w, `{"items":[{"id":"wlonely1","title":"Lonely"}]}`)
 
-	metadata, err := GetWorkMetadata(
-		server.URL,
-		"blank",
-		testDiscardLogger(),
-	)
+			return
+		}
+
+		// The work page is down; the rest still publishes.
+		http.Error(w, "gone", http.StatusGone)
+	}))
+	t.Cleanup(server.Close)
+
+	metadata, err := GetWorkMetadata(server.URL, "wlonely1", nil)
 	if err != nil {
 		t.Fatalf("GetWorkMetadata() error: %v", err)
 	}
 
-	if metadata.Known() {
-		t.Errorf("expected empty metadata, got %+v", metadata)
+	if metadata.Description != "" {
+		t.Errorf("description = %q, want empty", metadata.Description)
 	}
 }
 
-func TestGetWorkMetadataMalformedPayload(t *testing.T) {
-	server := newSeriesServer(t, "bad", `{"series":{"authors":"not-an-array"}}`)
+func TestGetWorkMetadataEmptyPayload(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(
+		w http.ResponseWriter,
+		r *http.Request,
+	) {
+		if r.URL.Path == "/api/titles" {
+			_, _ = fmt.Fprint(w, `{"items":[{"id":"wbare1","tagNames":[],"authors":[]}]}`)
 
-	_, err := GetWorkMetadata(server.URL, "bad", testDiscardLogger())
-	if err == nil {
-		t.Fatal("expected a decode error")
+			return
+		}
+
+		_, _ = fmt.Fprint(w, `<html><head></head></html>`)
+	}))
+	t.Cleanup(server.Close)
+
+	metadata, err := GetWorkMetadata(server.URL, "wbare1", nil)
+	if err != nil {
+		t.Fatalf("GetWorkMetadata() error: %v", err)
 	}
 
-	if !strings.Contains(err.Error(), "failed to decode toonkotsu series metadata bad") {
-		t.Errorf("expected the decode error, got %v", err)
+	if metadata.Author != "" || metadata.Tags != nil {
+		t.Errorf("expected empty facts, got %+v", metadata)
+	}
+}
+
+func TestGetWorkMetadataUnknownWork(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(
+		w http.ResponseWriter,
+		_ *http.Request,
+	) {
+		_, _ = fmt.Fprint(w, `{"items":[]}`)
+	}))
+	t.Cleanup(server.Close)
+
+	_, err := GetWorkMetadata(server.URL, "wlonely1", nil)
+	if err == nil || !strings.Contains(err.Error(), "is unknown") {
+		t.Fatalf("error = %v, want an unknown-record failure", err)
 	}
 }

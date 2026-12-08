@@ -63,97 +63,68 @@ func TestName(t *testing.T) {
 }
 
 func TestSearch(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(
-		func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
+	provider := newTestProvider(t, map[string]http.HandlerFunc{
+		"/api/search": jsonRoute(
+			`{"items":[{"id":"wqk4fp95b","title":"Black Clover",` +
+				`"cover":"9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg"}]}`,
+		),
+	})
 
-			_, _ = fmt.Fprint(w, `{"items":[`+
-				`{"code":"bm0ssx","slug":"jujutsu-kaisen","title":"Jujutsu Kaisen","cover":"/cdn/c/jjk.webp"},`+
-				`{"code":"z9k1","slug":"berserk","title":"Berserk","cover":""}]`+
-				`,"total":2,"hasNextPage":false}`)
-		},
-	))
-	defer server.Close()
-
-	provider := New(server.URL)
-
-	results, err := provider.Search("jujutsu", nil)
+	results, err := provider.Search("black clover", nil)
 	if err != nil {
 		t.Fatalf("Search() error: %v", err)
 	}
 
-	if len(results) != 2 {
-		t.Fatalf("expected 2 results, got %d", len(results))
+	if len(results) != 1 {
+		t.Fatalf("expected 1 result, got %d", len(results))
 	}
 
-	if results[0].Title != "Jujutsu Kaisen" {
-		t.Errorf("unexpected title: %q", results[0].Title)
+	if results[0].Title != "Black Clover" ||
+		results[0].URL != provider.domain+"/manga/wqk4fp95b" {
+		t.Errorf(
+			"unexpected result: %q / %q",
+			results[0].Title,
+			results[0].URL,
+		)
 	}
 
-	if results[0].URL != server.URL+"/title/bm0ssx-jujutsu-kaisen" {
-		t.Errorf("unexpected url: %q", results[0].URL)
-	}
-
-	if results[0].CoverURL != server.URL+"/cdn/c/jjk.webp" {
+	if results[0].CoverURL !=
+		provider.domain+"/api/cover/wqk4fp95b/9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg" {
 		t.Errorf("unexpected cover: %q", results[0].CoverURL)
-	}
-
-	if results[1].CoverURL != "" {
-		t.Errorf("unexpected cover: %q", results[1].CoverURL)
 	}
 }
 
 func TestSearchErrorPropagation(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(
-		func(w http.ResponseWriter, _ *http.Request) {
-			http.Error(
-				w,
-				"service unavailable",
-				http.StatusServiceUnavailable,
-			)
-		},
-	))
-	defer server.Close()
+	provider := newTestProvider(t, nil)
 
-	provider := New(server.URL)
-
-	_, err := provider.Search("jujutsu", nil)
+	_, err := provider.Search("anything", nil)
 	if err == nil {
-		t.Fatal("expected an error from the scraper")
+		t.Fatal("expected an error")
 	}
 }
 
 func TestGetPageImageURLs(t *testing.T) {
-	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/api/manga/chapter/thin": seriesRoute(
-			`{"chapter":{"pages":[{"src":"/cdn/e/t.bin","k":"tk","n":"tn"}]}}`,
-		),
-		"/api/manga/chapter/full": seriesRoute(
-			`{"chapter":{"pages":[` +
-				`{"src":"/cdn/e/f1.bin","k":"fk1","n":"fn1"},` +
-				`{"src":"https://other.test/cdn/e/f2.bin","k":"fk2","n":"fn2"}]}}`,
-		),
-	})
+	provider := newTestProvider(t, nil)
 
 	imageURLs, err := provider.GetPageImageURLs(
-		provider.domain+"/manga/chapter/thin,full",
+		provider.domain+"/read/wqk4fp95b~x~zuil4tm7cpdh~ch0001#p=2",
 		nil,
 	)
 	if err != nil {
 		t.Fatalf("GetPageImageURLs() error: %v", err)
 	}
 
-	if len(imageURLs) != 2 {
-		t.Fatalf("expected the fullest copy's 2 pages, got %d", len(imageURLs))
+	upload := "wqk4fp95b~x~zuil4tm7cpdh~ch0001"
+
+	expected := []string{
+		provider.domain + "/api/page/" + upload + "/data/0",
+		provider.domain + "/api/page/" + upload + "/data/1",
 	}
 
-	if imageURLs[0] != provider.domain+"/cdn/e/f1.bin#k=fk1&n=fn1" {
-		t.Errorf("unexpected page url: %q", imageURLs[0])
-	}
-
-	// Absolute blob URLs pass through unchanged.
-	if imageURLs[1] != "https://other.test/cdn/e/f2.bin#k=fk2&n=fn2" {
-		t.Errorf("unexpected page url: %q", imageURLs[1])
+	for i, want := range expected {
+		if imageURLs[i] != want {
+			t.Errorf("imageURLs[%d] = %q, want %q", i, imageURLs[i], want)
+		}
 	}
 }
 
@@ -173,7 +144,7 @@ func TestDecodeImageDataPassesThroughPlainPages(t *testing.T) {
 	provider := New("")
 
 	decoded, ok := provider.DecodeImageData(
-		provider.domain+"/cdn/c/cover.webp",
+		provider.domain+"/api/cover/wqk4fp95b/cover.jpg",
 		[]byte("anything"),
 	)
 
@@ -209,27 +180,29 @@ var _ sourcetypes.ImageRequestConfigurer = New("")
 
 func TestWorkMetadata(t *testing.T) {
 	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/cdn/v1/series/bm0ssx": seriesRoute(`{
-			"series": {
-				"authors": ["AKUTAMI Gege"],
-				"tags": ["Action", "Supernatural"],
-				"description": "A curse-filled school story.",
-				"cover": "/cdn/c/bibd7/muxe4yt6/460.webp",
-				"year": 2018,
-				"originalLanguage": "ja"
-			}
-		}`),
+		"/api/titles": jsonRoute(`{"items":[{` +
+			`"id":"wqk4fp95b",` +
+			`"title":"Black Clover",` +
+			`"cover":"9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg",` +
+			`"authors":["Yuuki Tabata"],` +
+			`"artists":["Yuuki Tabata"],` +
+			`"tagNames":["Action","Supernatural"],` +
+			`"originalLanguage":"ja",` +
+			`"year":2015}]}`),
+		"/manga/wqk4fp95b": textRoute(
+			`<meta property="og:description" content="Young Asta was born with no magic ability.">`,
+		),
 	})
 
 	metadata, err := provider.WorkMetadata(
-		provider.domain+"/title/bm0ssx-jujutsu-kaisen",
+		provider.domain+"/manga/wqk4fp95b",
 		nil,
 	)
 	if err != nil {
 		t.Fatalf("WorkMetadata() error: %v", err)
 	}
 
-	if metadata.Author != "AKUTAMI Gege" {
+	if metadata.Author != "Yuuki Tabata" {
 		t.Errorf("author = %q", metadata.Author)
 	}
 
@@ -237,12 +210,17 @@ func TestWorkMetadata(t *testing.T) {
 		t.Errorf("tags = %+v", metadata.Tags)
 	}
 
-	if metadata.Year != 2018 {
+	if metadata.Year != 2015 {
 		t.Errorf("year = %d", metadata.Year)
 	}
 
-	if metadata.CoverURL != provider.domain+"/cdn/c/bibd7/muxe4yt6/460.webp" {
+	if metadata.CoverURL !=
+		provider.domain+"/api/cover/wqk4fp95b/9d9ac62248e9deb5a90fbf4ac6c954612fd03535.jpg" {
 		t.Errorf("cover = %q", metadata.CoverURL)
+	}
+
+	if metadata.Description != "Young Asta was born with no magic ability." {
+		t.Errorf("description = %q", metadata.Description)
 	}
 }
 
@@ -260,14 +238,15 @@ func TestWorkMetadataPropagation(t *testing.T) {
 
 func TestListVolumes(t *testing.T) {
 	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/cdn/v1/series/bm0ssx": seriesRoute(`{"series":{"title":"Jujutsu Kaisen"},"chapters":[` +
-			`{"id":2,"n":2,"label":"Chapter 2","vol":"7","alts":[]},` +
-			`{"id":1,"n":1,"label":"Chapter 1","vol":"07","alts":[]},` +
-			`{"id":3,"n":3,"label":"Omake","vol":null,"alts":[]}]}`),
+		"/api/chapters/wqk4fp95b": jsonRoute(`{"chapters":[` +
+			`{"id":"wqk4fp95b~x~u2~ch0002","number":"2","volume":"7","pages":16,"also":[]},` +
+			`{"id":"wqk4fp95b~x~u1~ch0001","number":"1","volume":"07","pages":15,"also":[]},` +
+			`{"id":"wqk4fp95b~x~u3~ch0003","number":"3","volume":null,"pages":15,"also":[]}]}`),
+		"/api/titles": jsonRoute(`{"items":[{"id":"wqk4fp95b","title":"Black Clover"}]}`),
 	})
 
 	work, volumes, err := provider.ListVolumes(
-		provider.domain+"/title/bm0ssx-jujutsu-kaisen",
+		provider.domain+"/manga/wqk4fp95b",
 		"",
 		nil,
 	)
@@ -275,7 +254,7 @@ func TestListVolumes(t *testing.T) {
 		t.Fatalf("ListVolumes() error: %v", err)
 	}
 
-	if work.Title != "Jujutsu Kaisen" || work.Kind != sourcetypes.ItemVolume {
+	if work.Title != "Black Clover" || work.Kind != sourcetypes.ItemVolume {
 		t.Errorf(
 			"unexpected work: %q / %d",
 			work.Title,
@@ -302,12 +281,14 @@ func TestListVolumes(t *testing.T) {
 
 func TestListVolumesNoVolumeData(t *testing.T) {
 	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/cdn/v1/series/solo": seriesRoute(`{"series":{"title":"Solo"},"chapters":[` +
-			`{"id":1,"n":1,"label":"Chapter 1","alts":[]}]}`),
+		"/api/chapters/wbare1": jsonRoute(
+			`{"chapters":[{"id":"wbare1~x~u1~ch0001","number":"1","volume":null,"pages":15,"also":[]}]}`,
+		),
+		"/api/titles": jsonRoute(`{"items":[{"id":"wbare1","title":"Bare"}]}`),
 	})
 
 	_, volumes, err := provider.ListVolumes(
-		provider.domain+"/title/solo-solo",
+		provider.domain+"/manga/wbare1",
 		"",
 		nil,
 	)
@@ -325,92 +306,33 @@ func TestListVolumesNoVolumeData(t *testing.T) {
 // Compile-time: the volume capability is wired.
 var _ sourcetypes.VolumeLister = New("")
 
-func newTestProvider(
-	t *testing.T,
-	handlers map[string]http.HandlerFunc,
-) *Provider {
-	t.Helper()
-
-	mux := http.NewServeMux()
-
-	for path, handler := range handlers {
-		mux.HandleFunc(path, handler)
-	}
-
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
-
-	return New(server.URL)
-}
-
-func seriesRoute(body string) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-
-		_, _ = fmt.Fprint(w, body)
-	}
-}
-
 func TestListScanPaths(t *testing.T) {
 	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/cdn/v1/series/bm0ssx": seriesRoute(`{"series":{"title":"Jujutsu Kaisen"},"chapters":[` +
-			`{"id":1,"n":1,"label":"Chapter 1","alts":[]},` +
-			`{"id":2,"n":2,"label":"Chapter 2","alts":[]}]` +
-			`,"editions":[` +
-			`{"code":"colored1","slug":"jjk-colored","title":"Jujutsu Kaisen Official Colored","chapters":4}]}`),
-	})
-
-	items, err := provider.ListScanPaths(
-		provider.domain+"/title/bm0ssx-jujutsu-kaisen",
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("ListScanPaths() error: %v", err)
-	}
-
-	if len(items) != 2 {
-		t.Fatalf("expected main + edition, got %d paths", len(items))
-	}
-
-	// The main path rides the work's own series code: an empty
-	// value would collide with the app's cancellation sentinel.
-	if items[0].Label != "Toonkotsu (2 chapters)" || items[0].Value != "bm0ssx" {
-		t.Errorf(
-			"unexpected main path: %q / %q",
-			items[0].Label,
-			items[0].Value,
-		)
-	}
-
-	if items[1].Value != "colored1" ||
-		items[1].Label != "Jujutsu Kaisen Official Colored (4 chapters)" {
-		t.Errorf(
-			"unexpected edition path: %q / %q",
-			items[1].Label,
-			items[1].Value,
-		)
-	}
-}
-
-func TestListScanPathsSingleListing(t *testing.T) {
-	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/cdn/v1/series/solo": seriesRoute(
-			`{"series":{"title":"Solo"},"chapters":[{"id":1,"n":1,"label":"Chapter 1"}]}`,
+		"/api/titles": jsonRoute(
+			`{"items":[{"id":"wqk4fp95b","title":"Black Clover","chapters":393}]}`,
 		),
 	})
 
-	// One selectable path auto-selects downstream with the main
-	// series code as its value.
 	items, err := provider.ListScanPaths(
-		provider.domain+"/title/solo-solo",
+		provider.domain+"/manga/wqk4fp95b",
 		nil,
 	)
 	if err != nil {
 		t.Fatalf("ListScanPaths() error: %v", err)
 	}
 
-	if len(items) != 1 || items[0].Value != "solo" {
-		t.Fatalf("expected one auto-selectable path, got %+v", items)
+	if len(items) != 1 {
+		t.Fatalf("expected the one listing, got %d paths", len(items))
+	}
+
+	// The value rides the work id so the app's auto-select keeps
+	// a non-cancelled selection.
+	if items[0].Label != "Toonkotsu (393 chapters)" || items[0].Value != "wqk4fp95b" {
+		t.Errorf(
+			"unexpected listing path: %q / %q",
+			items[0].Label,
+			items[0].Value,
+		)
 	}
 }
 
@@ -428,14 +350,15 @@ func TestListScanPathsInvalidWorkURL(t *testing.T) {
 
 func TestListEntries(t *testing.T) {
 	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/cdn/v1/series/bm0ssx": seriesRoute(`{"series":{"title":"Jujutsu Kaisen"},"chapters":[` +
-			`{"id":4581694,"n":2,"label":"Chapter 2","alts":[{"id":4581695}]},` +
-			`{"id":4581691,"n":1,"label":"Chapter 1","alts":[{"id":4581692}]},` +
-			`{"id":4581693,"n":1,"label":"","alts":[]}]}`),
+		"/api/chapters/wqk4fp95b": jsonRoute(`{"chapters":[` +
+			`{"id":"wqk4fp95b~x~u1~ch0001","number":"1","title":"The Boy's Vow","pages":55,"also":[` +
+			`"wqk4fp95b~x~u2~ch0001"]},` +
+			`{"id":"wqk4fp95b~x~u3~ch0002","number":"2","title":"","pages":18,"also":[]}]}`),
+		"/api/titles": jsonRoute(`{"items":[{"id":"wqk4fp95b","title":"Black Clover"}]}`),
 	})
 
 	work, entries, err := provider.ListEntries(
-		provider.domain+"/title/bm0ssx-jujutsu-kaisen",
+		provider.domain+"/manga/wqk4fp95b",
 		"",
 		nil,
 	)
@@ -443,7 +366,7 @@ func TestListEntries(t *testing.T) {
 		t.Fatalf("ListEntries() error: %v", err)
 	}
 
-	if work.Title != "Jujutsu Kaisen" {
+	if work.Title != "Black Clover" {
 		t.Errorf("unexpected work title: %q", work.Title)
 	}
 
@@ -455,7 +378,7 @@ func TestListEntries(t *testing.T) {
 		t.Fatalf("expected 2 entries, got %d", len(entries))
 	}
 
-	if entries[0].Number.String() != "1" || entries[0].Label != "Chapter 1" {
+	if entries[0].Number.String() != "1" || entries[0].Label != "The Boy's Vow" {
 		t.Errorf(
 			"unexpected first entry: %q / %q",
 			entries[0].Number.String(),
@@ -463,51 +386,27 @@ func TestListEntries(t *testing.T) {
 		)
 	}
 
-	// The entry URL stays opaque: it is what the site's URL shape
-	// carries and what the pages step resolves back into ids.
-	expectedURL := provider.domain + "/manga/chapter/4581691,4581692,4581693"
+	// The entry URL stays opaque: it is what the new URL shape
+	// carries, with the page count in the fragment.
+	expectedURL := provider.domain + "/read/wqk4fp95b~x~u1~ch0001#p=55"
 
 	if entries[0].URL != expectedURL {
 		t.Errorf("expected URL %q, got %q", expectedURL, entries[0].URL)
 	}
 
-	if entries[1].Number.String() != "2" {
-		t.Errorf("unexpected second entry: %q", entries[1].Number.String())
-	}
-}
-
-func TestListEntriesEditionListing(t *testing.T) {
-	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/cdn/v1/series/bm0ssx": seriesRoute(`{"series":{"title":"Main"},"chapters":[]}`),
-		"/cdn/v1/series/colored1": seriesRoute(`{"series":{"title":"Jujutsu Kaisen Official Colored"},"chapters":[` +
-			`{"id":"c1","n":1,"label":"Chapter 1 (Official Colored)"}]}`),
-	})
-
-	work, entries, err := provider.ListEntries(
-		provider.domain+"/title/bm0ssx-jujutsu-kaisen",
-		"colored1",
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("ListEntries() error: %v", err)
-	}
-
-	if work.Title != "Jujutsu Kaisen Official Colored" {
-		t.Errorf("expected the edition title, got %q", work.Title)
-	}
-
-	if len(entries) != 1 {
-		t.Errorf("expected the edition chapter, got %d", len(entries))
+	if entries[1].Number.String() != "2" || entries[1].Label != "Chapter 2" {
+		t.Errorf("unexpected second entry: %q / %q", entries[1].Number.String(), entries[1].Label)
 	}
 }
 
 func TestListEntriesEmptyListing(t *testing.T) {
 	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/cdn/v1/series/solo": seriesRoute(`{"series":{"title":"Solo"},"chapters":[]}`),
+		"/api/chapters/wbare1": jsonRoute(`{"chapters":[],"numbersReset":false}`),
+		"/api/titles":          jsonRoute(`{"items":[{"id":"wbare1","title":"Bare"}]}`),
 	})
 
 	_, entries, err := provider.ListEntries(
-		provider.domain+"/title/solo-solo",
+		provider.domain+"/manga/wbare1",
 		"",
 		nil,
 	)
@@ -530,5 +429,39 @@ func TestListEntriesInvalidWorkURL(t *testing.T) {
 	)
 	if err == nil {
 		t.Fatal("expected an error for an unexpected work URL")
+	}
+}
+
+func newTestProvider(
+	t *testing.T,
+	handlers map[string]http.HandlerFunc,
+) *Provider {
+	t.Helper()
+
+	mux := http.NewServeMux()
+
+	for path, handler := range handlers {
+		mux.HandleFunc(path, handler)
+	}
+
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	return New(server.URL)
+}
+
+func jsonRoute(body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		_, _ = fmt.Fprint(w, body)
+	}
+}
+
+func textRoute(body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+		_, _ = fmt.Fprint(w, body)
 	}
 }
