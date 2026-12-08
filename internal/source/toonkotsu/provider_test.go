@@ -124,36 +124,27 @@ func TestSearchErrorPropagation(t *testing.T) {
 }
 
 func TestGetPageImageURLs(t *testing.T) {
-	provider := newTestProvider(t, map[string]http.HandlerFunc{
-		"/api/manga/chapter/thin": seriesRoute(
-			`{"chapter":{"pages":[{"src":"/cdn/e/t.bin","k":"tk","n":"tn"}]}}`,
-		),
-		"/api/manga/chapter/full": seriesRoute(
-			`{"chapter":{"pages":[` +
-				`{"src":"/cdn/e/f1.bin","k":"fk1","n":"fn1"},` +
-				`{"src":"https://other.test/cdn/e/f2.bin","k":"fk2","n":"fn2"}]}}`,
-		),
-	})
+	provider := newTestProvider(t, nil)
 
 	imageURLs, err := provider.GetPageImageURLs(
-		provider.domain+"/manga/chapter/thin,full",
+		provider.domain+"/read/wqk4fp95b~x~zuil4tm7cpdh~ch0001#p=2",
 		nil,
 	)
 	if err != nil {
 		t.Fatalf("GetPageImageURLs() error: %v", err)
 	}
 
-	if len(imageURLs) != 2 {
-		t.Fatalf("expected the fullest copy's 2 pages, got %d", len(imageURLs))
+	upload := "wqk4fp95b~x~zuil4tm7cpdh~ch0001"
+
+	expected := []string{
+		provider.domain + "/api/page/" + upload + "/data/0",
+		provider.domain + "/api/page/" + upload + "/data/1",
 	}
 
-	if imageURLs[0] != provider.domain+"/cdn/e/f1.bin#k=fk1&n=fn1" {
-		t.Errorf("unexpected page url: %q", imageURLs[0])
-	}
-
-	// Absolute blob URLs pass through unchanged.
-	if imageURLs[1] != "https://other.test/cdn/e/f2.bin#k=fk2&n=fn2" {
-		t.Errorf("unexpected page url: %q", imageURLs[1])
+	for i, want := range expected {
+		if imageURLs[i] != want {
+			t.Errorf("imageURLs[%d] = %q, want %q", i, imageURLs[i], want)
+		}
 	}
 }
 
