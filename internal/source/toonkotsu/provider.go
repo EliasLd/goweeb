@@ -60,10 +60,9 @@ func (p *Provider) Search(
 	return out, nil
 }
 
-// Toonkotsu splits a work into its main series and its color
-// editions; each listing is one selectable path, the chapter count in
-// the label. The value is the edition code, empty for the main
-// listing.
+// The relaunch left one listing per work; the selectable path stays
+// for interface shape, its chapter count in the label, its value
+// empty.
 func (p *Provider) ListScanPaths(
 	workURL string,
 	log *logger.Logger,
@@ -92,15 +91,14 @@ func (p *Provider) ListEntries(
 	scanPath string,
 	log *logger.Logger,
 ) (sourcetypes.Work, []sourcetypes.Entry, error) {
-	code, err := toonkotsuscraper.WorkCodeFromURL(workURL)
+	workID, err := toonkotsuscraper.WorkIDFromURL(workURL)
 	if err != nil {
 		return sourcetypes.Work{}, nil, err
 	}
 
 	title, chapters, err := toonkotsuscraper.ListChapters(
 		p.domain,
-		code,
-		scanPath,
+		workID,
 		log,
 	)
 	if err != nil {
@@ -126,20 +124,20 @@ func (p *Provider) ListEntries(
 	}, entries, nil
 }
 
-// WorkMetadata reads the series payload the listing flow already
-// relies on, deriving the metadata parts it publishes: authors,
-// artists, tags, description, cover, year and original language.
+// WorkMetadata reads the work record the listings share, deriving
+// the metadata parts it publishes: authors, artists, tags,
+// description, cover, year and original language.
 func (p *Provider) WorkMetadata(workURL string,
 	log *logger.Logger,
 ) (sourcetypes.Metadata, error) {
-	code, err := toonkotsuscraper.WorkCodeFromURL(workURL)
+	workID, err := toonkotsuscraper.WorkIDFromURL(workURL)
 	if err != nil {
 		return sourcetypes.Metadata{}, err
 	}
 
 	metadata, err := toonkotsuscraper.GetWorkMetadata(
 		p.domain,
-		code,
+		workID,
 		log,
 	)
 	if err != nil {
@@ -152,10 +150,8 @@ func (p *Provider) WorkMetadata(workURL string,
 	return metadata, nil
 }
 
-// Toonkotsu embeds its page list in a reader API robots.txt
-// explicitly allows; every candidate upload is read and the fullest
-// copy wins. The blobs themselves are AES-CTR ciphertexts whose key
-// material rides in the page URL's fragment.
+// The relaunched reader addresses full pages directly, each answered
+// through a redirect to the site's expiring image host.
 func (p *Provider) GetPageImageURLs(
 	entryURL string,
 	log *logger.Logger,
@@ -175,8 +171,8 @@ func (p *Provider) GetPageImageURLs(
 	return urls, nil
 }
 
-// DecodeImageData decrypts the site's page blobs in place; only the
-// encrypted blob pages carry key material, everything else passes
+// DecodeImageData rewrites the site's page shells in place; only the
+// SVG-shell pages the site serves transform, everything else passes
 // through unchanged.
 func (p *Provider) DecodeImageData(
 	pageURL string,
@@ -186,31 +182,29 @@ func (p *Provider) DecodeImageData(
 }
 
 // ImageRequestHeaders carries what the site's hotlink rule demands:
-// a bare "Mozilla/5.0" gets 403 on the encrypted page blobs, while a
-// full browser user agent passes everywhere. No referer is needed.
+// a bare "Mozilla/5.0" gets 403 on the page routes, while a full
+// browser user agent passes everywhere. No referer is needed.
 func (p *Provider) ImageRequestHeaders() map[string]string {
 	return map[string]string{
 		"User-Agent": toonkotsuscraper.BrowserUserAgent,
 	}
 }
 
-// Toonkotsu tags its chapters with the volume they belong to; volume
-// mode groups them, untagged chapters staying chapter-mode only. The
-// scan path names an edition's listing when set.
+// The site tags rows with the volume they belong to; volume mode
+// groups them, untagged chapters staying chapter-mode only.
 func (p *Provider) ListVolumes(
 	workURL string,
 	scanPath string,
 	log *logger.Logger,
 ) (sourcetypes.Work, []sourcetypes.Volume, error) {
-	code, err := toonkotsuscraper.WorkCodeFromURL(workURL)
+	workID, err := toonkotsuscraper.WorkIDFromURL(workURL)
 	if err != nil {
 		return sourcetypes.Work{}, nil, err
 	}
 
 	title, groups, err := toonkotsuscraper.ListVolumes(
 		p.domain,
-		code,
-		scanPath,
+		workID,
 		log,
 	)
 	if err != nil {

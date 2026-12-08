@@ -2,97 +2,50 @@ package toonkotsuscraper
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/EliasLd/goweeb/internal/logger"
 	"github.com/EliasLd/goweeb/internal/source/common"
 )
 
-// GetScanPaths lists one work's selectable listings: the main series
-// first, then one item per color edition, each labeled with its
-// chapter count. The value is the series code each listing serves —
-// the main listing rides the work's own code — and stays opaque to
-// the app.
+// GetScanPaths lists one work's selectable listing.
+//
+// The relaunch folded the separate color-edition listings away — the
+// record's editions now only name cover-art variants — so one item
+// remains. Its value rides the work's id like the main listing
+// always did: an empty value would collide with the app's
+// cancellation sentinel, and the listings step ignores the value.
 func GetScanPaths(
 	domain string,
 	workURL string,
 	log *logger.Logger,
 ) ([]common.SelectableItem, error) {
-	code, err := WorkCodeFromURL(workURL)
+	workID, err := WorkIDFromURL(workURL)
 	if err != nil {
 		return nil, err
 	}
 
-	series, err := GetSeries(domain, code, log)
+	record, err := GetTitleRecord(domain, workID, log)
 	if err != nil {
 		return nil, err
 	}
 
-	items := make([]common.SelectableItem, 0, 1+len(series.Editions))
-
-	items = append(items, common.SelectableItem{
-		Label: scanPathLabel(
-			"Toonkotsu",
-			countChapters(series.Chapters),
-		),
-		Value: code,
-	})
-
-	for _, edition := range series.Editions {
-		editionCode := strings.TrimSpace(edition.Code)
-		title := strings.TrimSpace(edition.Title)
-
-		if editionCode == "" || title == "" {
-			if log != nil {
-				log.Debug(
-					"Skipping toonkotsu edition without code or title on %s\n",
-					code,
-				)
-			}
-
-			continue
-		}
-
-		items = append(items, common.SelectableItem{
-			Label: scanPathLabel(title, edition.Chapters),
-			Value: editionCode,
-		})
-	}
+	items := []common.SelectableItem{{
+		Label: scanPathLabel("Toonkotsu", record.Chapters),
+		Value: workID,
+	}}
 
 	if log != nil {
 		log.Debug(
 			"Found %d toonkotsu scan paths for %s\n",
 			len(items),
-			code,
+			workID,
 		)
 	}
 
 	return items, nil
 }
 
-// countChapters counts the distinct chapter numbers of a listing.
-// Unnumbered rows (webtoon extras, digitized volumes) carry no
-// chapter number and never count.
-func countChapters(rows []chapterRow) int {
-	numbers := make(map[string]bool)
-
-	for _, row := range rows {
-		if row.N == nil {
-			continue
-		}
-
-		number, err := common.ParseChapterNumber(row.N.String())
-		if err != nil {
-			continue
-		}
-
-		numbers[number.String()] = true
-	}
-
-	return len(numbers)
-}
-
-// scanPathLabel formats a scan-path label with the chapter count,
+// scanPathLabel formats the scan-path label with the chapter count,
 // singular-aware like the rest of the app's scan-path labels.
 func scanPathLabel(name string, count int) string {
 	if count == 1 {

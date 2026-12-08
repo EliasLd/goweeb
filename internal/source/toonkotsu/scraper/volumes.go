@@ -1,7 +1,6 @@
 package toonkotsuscraper
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 
@@ -17,85 +16,56 @@ type VolumeGroup struct {
 }
 
 // ListVolumes groups the listing's chapters into volumes from the
-// site's own per-chapter volume tags: each volume lists its chapters
-// in reading order, volumes ascending. Untagged chapters and
-// unnumbered rows (webtoon extras, digitized volume entries) stay
-// chapter-mode only — volume mode owns the numbered chapters, exactly
-// as the site tags them.
-//
-// A chapter number the listing tags under several volumes refuses
-// every bundle it touches: a mis-bundled volume is worse than no
-// volume mode. The listing walk is shared with the chapter flow, and
-// the edition scan path picks the edition's listing like everywhere
-// else.
+// rows' own volume tags: each tagged row carries exactly one volume
+// number, reading order holds, and the numbers ascend. Untagged rows
+// and unparseable tags stay chapter-mode only.
 func ListVolumes(
 	domain string,
-	code string,
-	scanPath string,
+	titleID string,
 	log *logger.Logger,
 ) (string, []VolumeGroup, error) {
-	seriesCode := strings.TrimSpace(code)
+	titleID = strings.TrimSpace(titleID)
 
-	if edition := strings.TrimSpace(scanPath); edition != "" {
-		seriesCode = edition
-	}
-
-	series, err := GetSeries(domain, seriesCode, log)
+	listing, err := getListing(domain, titleID, log)
 	if err != nil {
 		return "", nil, err
 	}
 
-	uploads := buildChapterUploads(series, log)
-
-	// Chapters the site tags under several volumes refuse every
-	// bundle they touch, wherever their other rows sit.
-	conflicted := make(map[string]string)
-
-	for _, upload := range uploads {
-		if len(upload.vols) <= 1 {
-			continue
-		}
-
-		reason := fmt.Sprintf(
-			"chapter %s is tagged in several volumes",
-			upload.number.String(),
-		)
-
-		for _, key := range upload.vols {
-			if _, seen := conflicted[key]; !seen {
-				conflicted[key] = reason
-			}
-		}
+	record, err := GetTitleRecord(domain, titleID, log)
+	if err != nil {
+		return "", nil, err
 	}
 
-	// The unambiguous volumes, in the tags' canonical order.
-	grouped := make(map[string][]chapterUpload)
+	grouped := make(map[common.ChapterNumber][]Chapter)
 
 	var numbers []common.ChapterNumber
 
-	for _, upload := range uploads {
-		if len(upload.vols) != 1 {
-			continue
-		}
-
-		key := upload.vols[0]
-
-		if _, refused := conflicted[key]; refused {
-			continue
-		}
-
-		if _, seen := grouped[key]; !seen {
-			volume, err := common.ParseChapterNumber(key)
-			if err != nil {
-				continue
+	for _, row := range listing.Chapters {
+		if _, err := common.ParseChapterNumber(row.Number); strings.TrimSpace(row.Upload) == "" || err != nil {
+			if log != nil {
+				log.Debug(
+					"Skipping unusable toonkotsu chapter volume row: %q\n",
+					row.Title,
+				)
 			}
 
-			numbers = append(numbers, volume)
+			continue
 		}
 
-		grouped[key] = append(grouped[key], upload)
+		tag := volumeTag(row, log)
+		if tag == "" {
+			continue
+		}
+
+		if _, seen := grouped[tag]; !seen {
+			numbers = append(numbers, tag)
+		}
+
+		grouped[tag] = append(grouped[tag], chapterToEntry(row, domain))
 	}
 
+	// Chapters within a volume keep reading order even if the
+	// payload shuffles.
 	sort.Slice(numbers, func(i, j int) bool {
 		return numbers[i].Compare(numbers[j]) < 0
 	})
@@ -103,45 +73,52 @@ func ListVolumes(
 	volumes := make([]VolumeGroup, 0, len(numbers))
 
 	for _, number := range numbers {
-		key := number.String()
+		chapters := grouped[number]
 
-		if reason, refused := conflicted[key]; refused {
-			if log != nil {
-				log.Warn(
-					"Skipping toonkotsu volume %s: %s\n",
-					key,
-					reason,
-				)
-			}
-
-			continue
-		}
-
-		uploads := grouped[key]
-
-		chapters := make([]Chapter, 0, len(uploads))
-
-		for _, upload := range uploads {
-			chapters = append(chapters, Chapter{
-				Number: upload.number,
-				Label:  upload.label,
-				URL:    chapterEntryURL(domain, upload.ids),
-			})
-		}
+		sort.SliceStable(chapters, func(i, j int) bool {
+			return chapters[i].Number.Compare(chapters[j].Number) < 0
+		})
 
 		volumes = append(volumes, VolumeGroup{
-			Number:   key,
+			Number:   number.String(),
 			Chapters: chapters,
 		})
 	}
 
 	if log != nil {
 		log.Debug(
-			"Found %d toonkotsu volume(s) (listing %q)\n",
+			"Found %d toonkotsu volume(s)\n",
 			len(volumes),
-			seriesCode,
 		)
 	}
 
-	return seriesTitle(series), volumes, nil
+	return titleName(record), volumes, nil
+}
+
+// volumeTag canonicalizes one row's volume tag; an absent or
+// unparseable tag means the chapter is untagged.
+func volumeTag(row chapterRow, log *logger.Logger) common.ChapterNumber {
+	if row.Volume == nil {
+		return ""
+	}
+
+	tag := strings.TrimSpace(*row.Volume)
+	if tag == "" {
+		return ""
+	}
+
+	volume, err := common.ParseChapterNumber(tag)
+	if err != nil {
+		if log != nil {
+			log.Debug(
+				"Ignoring toonkotsu volume tag %q on chapter %s\n",
+				tag,
+				row.Title,
+			)
+		}
+
+		return ""
+	}
+
+	return volume
 }

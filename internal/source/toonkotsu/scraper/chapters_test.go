@@ -2,225 +2,255 @@ package toonkotsuscraper
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/EliasLd/goweeb/internal/logger"
 )
 
-// listingFixture is the canonical One-Piece-shaped listing: one
-// number spread over several rows, alternates on each row, a
-// fractional number and unnumbered volume rows. Ids arrive as JSON
-// numbers, the way the site delivers them.
-const listingFixture = `{"series":{"title":"Jujutsu Kaisen"},"chapters":[` +
-	`{"id":4581694,"n":2,"label":"Chapter 2","alts":[{"id":4581695}]},` +
-	`{"id":4581691,"n":1,"label":"Chapter 1","alts":[{"id":4581692}]},` +
-	`{"id":4581693,"n":1,"label":"","alts":[]},` +
-	`{"id":"4581696","n":"271.5","label":"Late","alts":[]},` +
-	`{"id":4581697,"n":null,"label":"Volume 112","alts":[]}]}`
+// newListingServer serves one chapter listing per title id and one
+// title record beside it, the way the listing flow reads both.
+func newListingServer(
+	t *testing.T,
+	listings map[string]string,
+	records map[string]string,
+	queries *[]string,
+) *httptest.Server {
+	t.Helper()
 
-func TestListChaptersSortsAscendingAndMergesUploads(t *testing.T) {
-	server := newSeriesServer(t, "bm0ssx", listingFixture)
-
-	title, chapters, err := ListChapters(
-		server.URL,
-		"bm0ssx",
-		"",
-		testDiscardLogger(),
-	)
-	if err != nil {
-		t.Fatalf("ListChapters() error: %v", err)
-	}
-
-	if title != "Jujutsu Kaisen" {
-		t.Errorf("unexpected title: %q", title)
-	}
-
-	if len(chapters) != 3 {
-		t.Fatalf("expected 3 entries, got %d", len(chapters))
-	}
-
-	if chapters[0].Number.String() != "1" ||
-		chapters[1].Number.String() != "2" ||
-		chapters[2].Number.String() != "271.5" {
-		t.Errorf(
-			"expected reading order 1, 2, 271.5, got %s, %s, %s",
-			chapters[0].Number.String(),
-			chapters[1].Number.String(),
-			chapters[2].Number.String(),
-		)
-	}
-
-	// Every upload of chapter 1 (both rows and the row's
-	// alternates) folds into one opaque entry URL, led by the
-	// site's first row. Numeric and string ids render identically.
-	if chapters[0].URL != server.URL+"/manga/chapter/4581691,4581692,4581693" {
-		t.Errorf("unexpected chapter 1 URL: %q", chapters[0].URL)
-	}
-
-	if chapters[1].URL != server.URL+"/manga/chapter/4581694,4581695" {
-		t.Errorf("unexpected chapter 2 URL: %q", chapters[1].URL)
-	}
-
-	if chapters[2].URL != server.URL+"/manga/chapter/4581696" {
-		t.Errorf("unexpected chapter 271.5 URL: %q", chapters[2].URL)
-	}
-}
-
-func TestListChaptersSkipsUnnumberedAndUnusableRows(t *testing.T) {
-	server := newSeriesServer(t, "bm0ssx", `{"series":{"title":"X"},"chapters":[`+
-		`{"id":4581697,"n":null,"label":"Volume 112","alts":[]},`+
-		`{"id":4581698,"n":null,"label":"Bonus Manga","alts":[]},`+
-		`{"id":4581699,"n":1e5,"label":"Exponent","alts":[]},`+
-		`{"id":"","n":3,"label":"No ids","alts":[{"id":""}]},`+
-		`{"id":4581700,"n":1,"label":"Chapter 1","alts":[]}]}`)
-
-	_, chapters, err := ListChapters(
-		server.URL,
-		"bm0ssx",
-		"",
-		testDiscardLogger(),
-	)
-	if err != nil {
-		t.Fatalf("ListChapters() error: %v", err)
-	}
-
-	if len(chapters) != 1 || chapters[0].Number.String() != "1" {
-		t.Errorf(
-			"expected only the usable row to survive, got %+v",
-			chapters,
-		)
-	}
-}
-
-func TestListChaptersSelectsTheEditionListing(t *testing.T) {
-	var requested []string
-
-	mux := http.NewServeMux()
-
-	mux.HandleFunc(seriesPath+"main", func(
+	server := httptest.NewServer(http.HandlerFunc(func(
 		w http.ResponseWriter,
-		_ *http.Request,
+		r *http.Request,
 	) {
-		requested = append(requested, "main")
+		header := func() {
+			w.Header().Set("Content-Type", "application/json")
+		}
 
-		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/titles" {
+			ids := r.URL.Query()["ids"]
 
-		_, _ = fmt.Fprint(w, `{"series":{"title":"Main"},"chapters":[{"id":"m1","n":1}]}`)
-	})
-	mux.HandleFunc(seriesPath+"color1", func(
-		w http.ResponseWriter,
-		_ *http.Request,
-	) {
-		requested = append(requested, "color1")
+			if queries != nil {
+				*queries = append(*queries, "titles:"+strings.Join(ids, ","))
+			}
 
-		w.Header().Set("Content-Type", "application/json")
+			header()
 
-		_, _ = fmt.Fprint(w, `{"series":{"title":"Jujutsu Kaisen Official Colored"},"chapters":[{"id":"c1","n":1}]}`)
-	})
+			if len(ids) > 0 {
+				_, _ = fmt.Fprint(w, records[ids[0]])
+			}
 
-	server := httptest.NewServer(mux)
+			return
+		}
+
+		titleID := strings.TrimPrefix(r.URL.Path, "/api/chapters/")
+
+		if queries != nil {
+			*queries = append(*queries, "chapters:"+titleID)
+		}
+
+		header()
+
+		body, ok := listings[titleID]
+		if !ok {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		_, _ = fmt.Fprint(w, body)
+	}))
 	t.Cleanup(server.Close)
 
-	title, chapters, err := ListChapters(
-		server.URL,
-		"main",
-		"color1",
-		testDiscardLogger(),
+	return server
+}
+
+func TestListChaptersBuildsEntryURLs(t *testing.T) {
+	server := newListingServer(
+		t,
+		map[string]string{
+			"wqk4fp95b": `{"chapters":[` +
+				`{"id":"wqk4fp95b~x~2pqm6inwk2xz~ch0392.5","number":"392.5","title":null,"pages":14},` +
+				`{"id":"wqk4fp95b~x~zuil4tm7cpdh~ch0001","number":"1","title":"The Boy's Vow","pages":55},` +
+				`{"id":"wqk4fp95b~x~dn77kv4shkdu~ch0002","number":"2","title":"","pages":18}` +
+				`],"numbersReset":false}`,
+		},
+		map[string]string{
+			"wqk4fp95b": `{"items":[{"id":"wqk4fp95b","title":"Black Clover","chapters":393}]}`,
+		},
+		nil,
 	)
+
+	title, chapters, err := ListChapters(server.URL, "wqk4fp95b", nil)
 	if err != nil {
 		t.Fatalf("ListChapters() error: %v", err)
 	}
 
-	if len(requested) != 1 || requested[0] != "color1" {
-		t.Errorf("expected only the edition listing, got %v", requested)
+	if title != "Black Clover" {
+		t.Errorf("title = %q", title)
 	}
 
-	if title != "Jujutsu Kaisen Official Colored" {
-		t.Errorf("expected the edition title, got %q", title)
+	// Reading order comes out of any payload order.
+	if len(chapters) != 3 ||
+		chapters[0].Number.String() != "1" ||
+		chapters[1].Number.String() != "2" ||
+		chapters[2].Number.String() != "392.5" {
+		t.Fatalf("unexpected chapters: %+v", chapters)
 	}
 
-	if len(chapters) != 1 {
-		t.Errorf("expected the edition chapter, got %d", len(chapters))
+	// The named chapters keep their site name, the nameless ones
+	// fall back to the number.
+	if chapters[0].Label != "The Boy's Vow" ||
+		chapters[1].Label != "Chapter 2" ||
+		chapters[2].Label != "Chapter 392.5" {
+		t.Errorf(
+			"labels = %q / %q / %q",
+			chapters[0].Label,
+			chapters[1].Label,
+			chapters[2].Label,
+		)
+	}
+
+	// Each entry URL carries its upload and the listing's page
+	// count in the fragment the pages step reads back.
+	if chapters[0].URL !=
+		server.URL+"/read/wqk4fp95b~x~zuil4tm7cpdh~ch0001#p=55" {
+		t.Errorf("unexpected first entry URL: %q", chapters[0].URL)
+	}
+
+	if chapters[2].URL !=
+		server.URL+"/read/wqk4fp95b~x~2pqm6inwk2xz~ch0392.5#p=14" {
+		t.Errorf("unexpected last entry URL: %q", chapters[2].URL)
 	}
 }
 
-func TestListChaptersLabelsFallBackToTheNumber(t *testing.T) {
-	server := newSeriesServer(t, "bm0ssx", `{"series":{"title":"X"},"chapters":[`+
-		`{"id":"r7","n":7,"label":"","alts":[]},`+
-		`{"id":"r8","n":8,"label":"  ","alts":[]}]}`)
-
-	_, chapters, err := ListChapters(
-		server.URL,
-		"bm0ssx",
-		"",
-		testDiscardLogger(),
+func TestListChaptersRepeatedNumberKeepsMorePages(t *testing.T) {
+	server := newListingServer(
+		t,
+		map[string]string{
+			"wlegacy1": `{"chapters":[` +
+				`{"id":"wlegacy1~x~upload1~ch0001","number":"1","pages":10},` +
+				`{"id":"wlegacy1~x~upload2~ch0001","number":"1","pages":9},` +
+				`{"id":"wlegacy1~x~upload3~ch0001","number":"1","pages":9}` +
+				`]}`,
+		},
+		map[string]string{
+			"wlegacy1": `{"items":[{"id":"wlegacy1","title":"Legacy"}]}`,
+		},
+		nil,
 	)
+
+	_, chapters, err := ListChapters(server.URL, "wlegacy1", nil)
 	if err != nil {
 		t.Fatalf("ListChapters() error: %v", err)
 	}
 
-	if chapters[0].Label != "Chapter 7" ||
-		chapters[1].Label != "Chapter 8" {
-		t.Errorf(
-			"expected the fallback rendering, got %q / %q",
-			chapters[0].Label,
-			chapters[1].Label,
-		)
+	if len(chapters) != 1 ||
+		chapters[0].URL != server.URL+"/read/wlegacy1~x~upload1~ch0001#p=10" {
+		t.Fatalf("expected one entry keeping the fuller row, got %+v", chapters)
+	}
+}
+
+func TestListChaptersSkipsUnusableRows(t *testing.T) {
+	log := logger.New(io.Discard, logger.LevelDebug)
+	server := newListingServer(
+		t,
+		map[string]string{
+			"wdirty1": `{"chapters":[` +
+				`{"number":"1"},` +
+				`{"id":"wdirty1~x~upload2~ch0002","number":"not-a-number","pages":5},` +
+				`{"id":"wdirty1~x~upload3~ch0003","number":"3","pages":5}` +
+				`]}`,
+		},
+		map[string]string{
+			"wdirty1": `{"items":[{"id":"wdirty1","title":"Dirty"}]}`,
+		},
+		nil,
+	)
+
+	_, chapters, err := ListChapters(server.URL, "wdirty1", log)
+	if err != nil {
+		t.Fatalf("ListChapters() error: %v", err)
+	}
+
+	if len(chapters) != 1 || chapters[0].Number.String() != "3" {
+		t.Fatalf("expected one usable entry, got %+v", chapters)
 	}
 }
 
 func TestListChaptersEmptyListing(t *testing.T) {
-	server := newSeriesServer(t, "empty", `{"series":{"title":"X"},"chapters":[]}`)
-
-	title, chapters, err := ListChapters(
-		server.URL,
-		"empty",
-		"",
-		testDiscardLogger(),
+	server := newListingServer(
+		t,
+		map[string]string{
+			"wsolo1": `{"chapters":[],"numbersReset":false}`,
+		},
+		map[string]string{
+			"wsolo1": `{"items":[{"id":"wsolo1","title":"Solo"}]}`,
+		},
+		nil,
 	)
+
+	title, chapters, err := ListChapters(server.URL, "wsolo1", nil)
 	if err != nil {
 		t.Fatalf("ListChapters() error: %v", err)
 	}
 
-	// A degenerate payload still names the work for the output
-	// layout.
-	if title != "X" {
-		t.Errorf("unexpected title: %q", title)
-	}
-
-	if len(chapters) != 0 {
-		t.Errorf("expected no chapters, got %d", len(chapters))
+	if title != "Solo" || len(chapters) != 0 {
+		t.Errorf("expected an empty chapter list, got %q / %d", title, len(chapters))
 	}
 }
 
 func TestListChaptersFallsBackToTheSiteName(t *testing.T) {
-	server := newSeriesServer(t, "noname", `{"series":{},"chapters":[]}`)
-
-	title, _, err := ListChapters(
-		server.URL,
-		"noname",
-		"",
-		testDiscardLogger(),
+	server := newListingServer(
+		t,
+		map[string]string{
+			"wmute1": `{"chapters":[]}`,
+		},
+		map[string]string{
+			"wmute1": `{"items":[{"id":"wmute1","title":""}]}`,
+		},
+		nil,
 	)
+
+	title, _, err := ListChapters(server.URL, "wmute1", nil)
 	if err != nil {
 		t.Fatalf("ListChapters() error: %v", err)
 	}
 
 	if title != "Toonkotsu" {
-		t.Errorf("unexpected fallback title: %q", title)
+		t.Errorf("title = %q", title)
 	}
 }
 
 func TestListChaptersMalformedPayload(t *testing.T) {
-	server := newSeriesServer(t, "bad", `{"series":{"title":"X"},"chapters":[`)
+	server := newListingServer(
+		t,
+		map[string]string{
+			"wbad1": `{"chapters":"nope"}`,
+		},
+		map[string]string{},
+		nil,
+	)
 
-	_, _, err := ListChapters(server.URL, "bad", "", testDiscardLogger())
-	if err == nil {
-		t.Fatal("expected a decode error")
+	_, _, err := ListChapters(server.URL, "wbad1", nil)
+	if err == nil || !strings.Contains(err.Error(), "failed to decode toonkotsu chapter listing") {
+		t.Fatalf("error = %v, want a decode failure", err)
 	}
+}
 
-	if !strings.Contains(err.Error(), "failed to decode toonkotsu series bad") {
-		t.Errorf("expected the decode error, got %v", err)
+func TestListChaptersStatusError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(
+		w http.ResponseWriter,
+		_ *http.Request,
+	) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+	}))
+	t.Cleanup(server.Close)
+
+	_, _, err := ListChapters(server.URL, "wqk4fp95b", nil)
+	if err == nil || !strings.Contains(err.Error(), "returned status 403") {
+		t.Fatalf("error = %v, want a brand-named status failure", err)
 	}
 }
