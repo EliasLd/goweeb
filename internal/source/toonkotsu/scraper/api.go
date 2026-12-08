@@ -46,13 +46,15 @@ func parseBaseDomain(domain string) (*url.URL, error) {
 	return baseURL, nil
 }
 
-// callAPI fetches a toonkotsu JSON endpoint. Transient failures are
-// retried and the response body is returned as-is for decoding.
-func callAPI(
+// callRoute fetches one toonkotsu route and returns its body.
+// Transient failures are retried and the response body is returned
+// as-is; a non-200 answer carries its body excerpt in the error.
+func callRoute(
 	domain string,
 	name string,
-	apiPath string,
+	routePath string,
 	query url.Values,
+	accept string,
 	log *logger.Logger,
 ) ([]byte, error) {
 	baseURL, err := parseBaseDomain(domain)
@@ -61,7 +63,7 @@ func callAPI(
 	}
 
 	endpoint := *baseURL
-	endpoint.Path += apiPath
+	endpoint.Path += routePath
 
 	if len(query) > 0 {
 		endpoint.RawQuery = query.Encode()
@@ -93,9 +95,9 @@ func callAPI(
 	}
 
 	// The site sits behind a hotlink rule that rejects a bare
-	// "Mozilla/5.0"; its JSON routes answer a full browser user
-	// agent with no further ceremony.
-	req.Header.Set("Accept", "application/json")
+	// "Mozilla/5.0"; its routes answer a full browser user agent
+	// with no further ceremony.
+	req.Header.Set("Accept", accept)
 	req.Header.Set("User-Agent", BrowserUserAgent)
 
 	result, err := httpx.ReadAll(client, req, log)
@@ -139,4 +141,26 @@ func callAPI(
 	}
 
 	return result.Body, nil
+}
+
+// callAPI fetches a toonkotsu JSON endpoint and returns its body for
+// decoding.
+func callAPI(
+	domain string,
+	name string,
+	routePath string,
+	query url.Values,
+	log *logger.Logger,
+) ([]byte, error) {
+	return callRoute(domain, name, routePath, query, "application/json", log)
+}
+
+// callPage fetches one site HTML page.
+func callPage(
+	domain string,
+	name string,
+	pagePath string,
+	log *logger.Logger,
+) ([]byte, error) {
+	return callRoute(domain, name, pagePath, nil, "text/html", log)
 }
