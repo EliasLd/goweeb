@@ -12,7 +12,7 @@ import (
 	sourcetypes "github.com/EliasLd/goweeb/internal/source/types"
 )
 
-const defaultDomain = "https://anime-sama.to"
+const defaultDomain = "https://anime-sama.tv"
 
 type Provider struct {
 	domain string

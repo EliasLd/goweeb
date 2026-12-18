@@ -122,7 +122,7 @@ The image is OCI-compatible and can also be used with Docker. Depending on your 
 | Toonkotsu | English | https://toonkotsu.com |
 | MangaFreak | English | https://ww3.mangafreak.me |
 | Atsumoe | English | https://atsu.moe |
-| Anime-Sama | French | https://anime-sama.pw |
+| Anime-Sama | French | https://anime-sama.tv |
 
 > [!NOTE]
 > MangaDex entries hosted externally are currently ignored. goweeb only downloads chapters directly hosted by MangaDex.
