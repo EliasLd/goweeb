@@ -17,12 +17,15 @@ func SearchCatalog(
 ) ([]MangaResult, error) {
 	items, err := common.SearchHTMLCatalog(
 		common.CatalogSearchConfig{
-			Domain:        domain,
-			EndpointPath:  "/search",
-			QueryParam:    "q",
-			CardSelector:  ".book-list .comic-item",
+			Domain:       domain,
+			EndpointPath: "/search",
+			QueryParam:   "q",
+			// The v2 redesign renders result cards as
+			// "comic-card" articles; the card's title heading
+			// carries no semantic class, only its h3 tag.
+			CardSelector:  ".book-list .comic-card",
 			LinkSelector:  `a[href^="/manga/"]`,
-			TitleSelector: ".comic-title",
+			TitleSelector: "h3",
 		},
 		query,
 		log,
