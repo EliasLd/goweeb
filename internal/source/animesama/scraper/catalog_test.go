@@ -17,7 +17,7 @@ func newTestLogger() *logger.Logger {
 }
 
 // The redesigned catalogue page serves its results as "as-carte"
-// cards, mirroring https://anime-sama.to/catalogue/?search=.
+// cards, mirroring https://anime-sama.tv/catalogue/?search=.
 const redesignedCatalogPage = `<!DOCTYPE html>
 <html>
 <body>
