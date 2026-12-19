@@ -153,11 +153,70 @@ func TestDecodeImageDataFailsGracefully(t *testing.T) {
 	}
 }
 
+func TestDecodeImageDataDecodesThePlainStill(t *testing.T) {
+	// The Code Geass shape: a plain AVIF still of the whole page,
+	// no shell around it.
+	still := solidImage(t, 4, 3, color.RGBA{R: 160, G: 32, B: 64, A: 255})
+
+	decoded, ok := DecodeImageData(
+		"https://toonkotsu.com/api/page/id/data/0",
+		still,
+	)
+	if !ok || decoded == nil {
+		t.Fatalf("expected the still to transform, got ok=%v", ok)
+	}
+
+	if !bytes.Equal(decoded[:3], []byte{0xff, 0xd8, 0xff}) {
+		t.Errorf("expected a JPEG, got % x", decoded[:4])
+	}
+
+	img, err := jpeg.Decode(bytes.NewReader(decoded))
+	if err != nil {
+		t.Fatalf("jpeg.Decode() error: %v", err)
+	}
+
+	if !img.Bounds().Size().Eq(image.Point{X: 4, Y: 3}) {
+		t.Fatalf("expected a 4x3 image, got %+v", img.Bounds())
+	}
+
+	assertNearColor(t, img.At(2, 1), color.RGBA{R: 160, G: 32, B: 64, A: 255})
+
+	// The image host pads stills with trailing whitespace, and the
+	// AV1 payload ends inside the padding: the raw bytes decode,
+	// a trimmed copy would not.
+	padded := append(append([]byte(nil), still...), 0x20, 0x09, '\n')
+
+	decoded, ok = DecodeImageData(
+		"https://toonkotsu.com/api/page/id/data/0",
+		padded,
+	)
+	if !ok || decoded == nil {
+		t.Fatalf("expected the padded still to transform, got ok=%v", ok)
+	}
+}
+
 func TestDecodeImageDataPassesPlainPagesThrough(t *testing.T) {
-	// A regular image download: the transform must leave it be.
-	plain := solidImage(t, 4, 3, color.RGBA{R: 160, G: 32, B: 64, A: 255})
-	if decoded, ok := DecodeImageData("", plain); ok || decoded != nil {
+	// A plain image download of the non-AVIF kinds: the transform
+	// must leave it be.
+	jpegOut := &bytes.Buffer{}
+	if err := jpeg.Encode(jpegOut, image.NewRGBA(image.Rect(0, 0, 4, 3)), nil); err != nil {
+		t.Fatalf("jpeg.Encode() error: %v", err)
+	}
+
+	if decoded, ok := DecodeImageData("", jpegOut.Bytes()); ok || decoded != nil {
 		t.Fatalf("expected the plain image to pass through, got ok=%v", ok)
+	}
+
+	// A different ISO-BMFF brand is not the site's AVIF either.
+	heic := []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1")
+	if decoded, ok := DecodeImageData("", heic); ok || decoded != nil {
+		t.Fatalf("expected the heic body to pass through, got ok=%v", ok)
+	}
+
+	// A brand-named body that does not decode passes through too.
+	broken := append([]byte("\x00\x00\x00\x18ftypavif\x00\x00\x00\x00avifmif1"), 0x99)
+	if decoded, ok := DecodeImageData("", broken); ok || decoded != nil {
+		t.Fatalf("expected the broken still to pass through, got ok=%v", ok)
 	}
 
 	// So does whitespace-wrapped JSON, the 404 shape a missing
