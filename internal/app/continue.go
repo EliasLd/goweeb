@@ -103,6 +103,20 @@ func requestHeadersFor(
 	return imageRequestHeaders(provider)
 }
 
+// coverTransform adapts an optional provider decoder into the cover
+// download, mirroring the pages' per-page transform.
+func coverTransform(
+	provider sourcetypes.Provider,
+) metadata.PageTransform {
+	decoder, ok := provider.(sourcetypes.ImageDecoder)
+
+	if !ok {
+		return nil
+	}
+
+	return decoder.DecodeImageData
+}
+
 // skipDownloaded removes entries whose artifact of the output format
 // is already usable on disk. Entries recorded but unusable (missing
 // file, truncated archive) log their reason and download again.
