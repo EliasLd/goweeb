@@ -86,6 +86,7 @@ func cachedLookup(
 			cached.CoverURL,
 			coverBase,
 			requestHeadersFor(req.Provider),
+			coverTransform(req.Provider),
 			log,
 		); err == nil {
 			if led.SetCoverFile(name) {
@@ -130,6 +131,7 @@ func downloadAndRecordCover(
 		coverURL,
 		coverBase,
 		requestHeadersFor(req.Provider),
+		coverTransform(req.Provider),
 		log,
 	)
 	if err != nil {

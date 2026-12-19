@@ -41,19 +41,25 @@ type sliceEl struct {
 
 // DecodeImageData rewrites one downloaded page into a plain image.
 //
-// The relaunched site serves every full page as an SVG shell of
-// AVIF slices — the browser composes that shell, so any plain
-// reader expecting one image gets one: the slices decode here, paste
-// at their coordinates in document order, and the composite
-// re-encodes as JPEG.
+// The relaunched site serves full pages in two shapes, picked per
+// upload: an SVG shell of AVIF slices — the browser composes that
+// shell — or a plain AVIF still of the whole page. Any plain reader
+// expecting one image gets one either way: the shell's slices decode
+// here, paste at their coordinates in document order, and the
+// composite re-encodes as JPEG; the still decodes straight.
 //
-// Everything else — plain images, or a shell that will not parse —
-// passes through unchanged (false), the way the site's previous
-// blob encryption kept its ciphertext.
+// A body that is neither shape passes through unchanged (false),
+// as does a shell that will not parse. The still checks the raw
+// bytes: the image host pads its answers with whitespace the AVIF
+// decoder reads around, so trimming must not happen there.
 func DecodeImageData(pageURL string, data []byte) ([]byte, bool) {
 	src := bytes.TrimSpace(data)
 	if !bytes.HasPrefix(src, []byte("<svg")) &&
 		!bytes.HasPrefix(src, []byte("<?xml")) {
+		if img, ok := stillImage(data); ok {
+			return jpegEncode(img), true
+		}
+
 		return nil, false
 	}
 
@@ -94,14 +100,48 @@ func DecodeImageData(pageURL string, data []byte) ([]byte, bool) {
 		)
 	}
 
-	out := &bytes.Buffer{}
+	out := jpegEncode(canvas)
+	if out == nil {
+		return nil, false
+	}
 
-	err := jpeg.Encode(out, canvas, &jpeg.Options{Quality: shellJPEGQuality})
+	return out, true
+}
+
+// stillImage decodes a plain AVIF still of a whole page. The stills
+// ride the site's ISO-BMFF container: a four-byte box size, "ftyp",
+// then the brand naming the payload. Other brands are not ours, and
+// a broken still keeps the pass-through semantics.
+func stillImage(src []byte) (image.Image, bool) {
+	if len(src) < 12 ||
+		string(src[4:8]) != "ftyp" {
+		return nil, false
+	}
+
+	switch string(src[8:12]) {
+	case "avif", "avis":
+	default:
+		return nil, false
+	}
+
+	img, err := avif.Decode(bytes.NewReader(src))
 	if err != nil {
 		return nil, false
 	}
 
-	return out.Bytes(), true
+	return img, true
+}
+
+// jpegEncode renders one image as the pipeline's plain JPEG.
+func jpegEncode(img image.Image) []byte {
+	out := &bytes.Buffer{}
+
+	err := jpeg.Encode(out, img, &jpeg.Options{Quality: shellJPEGQuality})
+	if err != nil {
+		return nil
+	}
+
+	return out.Bytes()
 }
 
 // sliceImage decodes one slice's data URI — an AVIF still — into an
