@@ -36,10 +36,10 @@ func newChaptersServer(
 			_ = json.NewDecoder(r.Body).Decode(&payload)
 
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = fmt.Fprint(w, fmt.Sprintf(
+			_, _ = fmt.Fprintf(w,
 				`{"status":"success","code":200,"data":{"name":%q}}`,
 				titleName,
-			))
+			)
 		},
 	)
 
