@@ -100,6 +100,29 @@ func TestDownloadImagesEmptyURLList(t *testing.T) {
 	}
 }
 
+func TestCollectSequentialJPGURLsStopsOnAnEndlessMirror(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			// Every probe answers 200; a real chapter ends
+			// on a 404 at its last page.
+			_, _ = w.Write([]byte("jpeg-bytes"))
+		},
+	))
+	defer server.Close()
+
+	_, err := CollectSequentialJPGURLs(
+		server.URL,
+		logger.New(io.Discard, logger.LevelInfo),
+	)
+	if err == nil {
+		t.Fatal("expected the endless mirror to fail the probe")
+	}
+
+	if !strings.Contains(err.Error(), "exceeded") {
+		t.Errorf("expected the probe-cap error, got %v", err)
+	}
+}
+
 func TestDownloadImagesWithHeadersClearsTheDestination(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {

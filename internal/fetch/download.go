@@ -26,6 +26,11 @@ func DownloadChapterFromBaseURL(
 	return DownloadImages(urls, destDir, log)
 }
 
+// maxProbedPages bounds the 1.jpg, 2.jpg, … walk: real chapters
+// carry a few hundred pages, so a mirror still answering 200 past
+// this point is malfunctioning rather than serving one.
+const maxProbedPages = 2000
+
 // Probes sequential JPG pages and returns valid URLs.
 func CollectSequentialJPGURLs(
 	chapterURL string,
@@ -38,6 +43,14 @@ func CollectSequentialJPGURLs(
 	var urls []string
 
 	for page := 1; ; page++ {
+		if page > maxProbedPages {
+			return nil, fmt.Errorf(
+				"chapter %s exceeded %d probed pages, stopping",
+				chapterURL,
+				maxProbedPages,
+			)
+		}
+
 		imgURL := fmt.Sprintf(
 			"%s/%d.jpg",
 			chapterURL,
