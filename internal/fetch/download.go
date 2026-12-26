@@ -11,20 +11,10 @@ import (
 	"github.com/EliasLd/goweeb/internal/logger"
 )
 
-// Downloads chapter images using an exact base URL.
-func DownloadChapterFromBaseURL(
-	baseURL, chapter, destDir string,
-	log *logger.Logger,
-) error {
-	chapterURL := fmt.Sprintf("%s/%s", baseURL, chapter)
-
-	urls, err := CollectSequentialJPGURLs(chapterURL, log)
-	if err != nil {
-		return err
-	}
-
-	return DownloadImages(urls, destDir, log)
-}
+// maxProbedPages bounds the 1.jpg, 2.jpg, … walk: real chapters
+// carry a few hundred pages, so a mirror still answering 200 past
+// this point is malfunctioning rather than serving one.
+const maxProbedPages = 2000
 
 // Probes sequential JPG pages and returns valid URLs.
 func CollectSequentialJPGURLs(
@@ -38,6 +28,14 @@ func CollectSequentialJPGURLs(
 	var urls []string
 
 	for page := 1; ; page++ {
+		if page > maxProbedPages {
+			return nil, fmt.Errorf(
+				"chapter %s exceeded %d probed pages, stopping",
+				chapterURL,
+				maxProbedPages,
+			)
+		}
+
 		imgURL := fmt.Sprintf(
 			"%s/%d.jpg",
 			chapterURL,
@@ -130,6 +128,11 @@ type PageTransform func(pageURL string, data []byte) ([]byte, bool)
 
 // Downloads a list of image URLs with optional custom request headers
 // and an optional per-page byte transform.
+//
+// The destination folder is cleared first: a folder left behind by an
+// interrupted earlier attempt can carry stale pages a fresh download
+// would not overwrite, so those leftovers must not leak into the
+// archive as ghost pages.
 func DownloadImagesWithHeaders(
 	imageURLs []string,
 	destDir string,
@@ -140,6 +143,8 @@ func DownloadImagesWithHeaders(
 	if len(imageURLs) == 0 {
 		return fmt.Errorf("empty image URL list")
 	}
+
+	_ = os.RemoveAll(destDir)
 
 	const defaultDirPerm = 0755
 

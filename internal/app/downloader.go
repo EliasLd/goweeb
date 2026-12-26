@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,16 +15,6 @@ import (
 	"github.com/EliasLd/goweeb/internal/source/common"
 	sourcetypes "github.com/EliasLd/goweeb/internal/source/types"
 )
-
-func chapterDigits(maxChapter int) int {
-	d := len(fmt.Sprintf("%d", maxChapter))
-
-	if d < 3 {
-		return 3
-	}
-
-	return d
-}
 
 // buildComicInfo assembles the CBZ metadata of one entry.
 //
@@ -218,7 +207,7 @@ func downloadEntries(
 	if opts.EbookFriendly || opts.CBZ || opts.EPUB {
 		if err := os.MkdirAll(
 			opts.ScanDir,
-			os.ModePerm,
+			0o755,
 		); err != nil {
 			log.Error(
 				"Failed to create output dir: %v\n",
@@ -314,10 +303,12 @@ func downloadEntries(
 		// the archive, then the folder is removed.
 
 		if opts.CBZ {
+			// The staging root keys on the search query, a raw
+			// user input: sanitize it like any other segment.
 			imageDir := filepath.Join(
 				homeDir,
 				"Images",
-				opts.Slug,
+				sanitizeSegment(opts.Slug),
 				chStr,
 			)
 
@@ -349,7 +340,7 @@ func downloadEntries(
 			// The archive may sit in a per-series subdirectory.
 			if err := os.MkdirAll(
 				filepath.Dir(cbzPath),
-				os.ModePerm,
+				0o755,
 			); err != nil {
 				log.Error(
 					"Failed to create output dir: %v\n",
@@ -374,6 +365,11 @@ func downloadEntries(
 					"Failed to create CBZ: %v\n",
 					err,
 				)
+
+				// A failed packing may leave a partial
+				// archive behind; bundles are
+				// all-or-nothing on disk too.
+				_ = os.Remove(cbzPath)
 
 				continue
 			}
@@ -403,7 +399,7 @@ func downloadEntries(
 			imageDir := filepath.Join(
 				homeDir,
 				"Images",
-				opts.Slug,
+				sanitizeSegment(opts.Slug),
 				chStr,
 			)
 
@@ -435,7 +431,7 @@ func downloadEntries(
 			// The archive may sit in a per-series subdirectory.
 			if err := os.MkdirAll(
 				filepath.Dir(epubPath),
-				os.ModePerm,
+				0o755,
 			); err != nil {
 				log.Error(
 					"Failed to create output dir: %v\n",
@@ -463,6 +459,8 @@ func downloadEntries(
 					err,
 				)
 
+				_ = os.Remove(epubPath)
+
 				continue
 			}
 
@@ -489,7 +487,7 @@ func downloadEntries(
 		imageDir := filepath.Join(
 			homeDir,
 			"Images",
-			opts.Slug,
+			sanitizeSegment(opts.Slug),
 			chStr,
 		)
 
@@ -521,7 +519,7 @@ func downloadEntries(
 		// The archive may sit in a per-series subdirectory.
 		if err := os.MkdirAll(
 			filepath.Dir(pdfPath),
-			os.ModePerm,
+			0o755,
 		); err != nil {
 			log.Error(
 				"Failed to create output dir: %v\n",
@@ -540,6 +538,8 @@ func downloadEntries(
 				"Failed to create PDF: %v\n",
 				err,
 			)
+
+			_ = os.Remove(pdfPath)
 
 			continue
 		}
@@ -563,7 +563,7 @@ func downloadEntries(
 		rootImagesDir := filepath.Join(
 			homeDir,
 			"Images",
-			opts.Slug,
+			sanitizeSegment(opts.Slug),
 		)
 
 		log.Debug(
@@ -1161,6 +1161,8 @@ func RunWithWorkflow(
 		log,
 	)
 
+	// This exact line is what the TUI keys its completion notice
+	// on; keep it in sync with the TUI's log handler.
 	log.Info(
 		"Finished downloading\n",
 	)

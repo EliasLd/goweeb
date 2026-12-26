@@ -10,7 +10,6 @@ import (
 
 	"github.com/EliasLd/goweeb/internal/httpx"
 	"github.com/EliasLd/goweeb/internal/logger"
-	"github.com/EliasLd/goweeb/internal/source/common"
 	"github.com/PuerkitoBio/goquery"
 )
 
@@ -96,7 +95,8 @@ func GetAllScanPaths(mangaURL string, log *logger.Logger) ([]ScanPathResult, err
 		path := strings.TrimSpace(m[2])
 
 		p := strings.ToLower(path)
-		if !(strings.Contains(p, "/scan/") || strings.HasPrefix(p, "scan")) {
+		if !strings.Contains(p, "/scan/") &&
+			!strings.HasPrefix(p, "scan") {
 			continue
 		}
 
@@ -138,7 +138,8 @@ func GetAllScanPaths(mangaURL string, log *logger.Logger) ([]ScanPathResult, err
 				return
 			}
 			h := strings.TrimSpace(strings.ToLower(href))
-			if !(strings.Contains(h, "/scan/") || strings.HasPrefix(h, "scan")) {
+			if !strings.Contains(h, "/scan/") &&
+				!strings.HasPrefix(h, "scan") {
 				return
 			}
 
@@ -173,19 +174,4 @@ func GetAllScanPaths(mangaURL string, log *logger.Logger) ([]ScanPathResult, err
 // example panneauScan("nom", "scan/vf") inside a JS comment).
 func isPlaceholderLabel(label string) bool {
 	return label == "nom" || label == "url"
-}
-
-// Displays scan options and asks user to choose
-func PromptUserToSelectScanPath(scanPaths []ScanPathResult, log *logger.Logger) (string, error) {
-	items := make([]common.SelectableItem, 0, len(scanPaths))
-	for _, sp := range scanPaths {
-		items = append(items, common.SelectableItem{Label: sp.Label, Value: sp.Path})
-	}
-
-	return common.PromptUserToSelect(
-		items,
-		"Multiple scan versions found:",
-		"Select a scan version (1-%d) or 0 to cancel: ",
-		log,
-	)
 }

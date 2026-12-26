@@ -20,7 +20,7 @@ const (
 	searchFocusProvider
 )
 
-func interactiveSeachWidth(
+func interactiveSearchWidth(
 	terminalWidth int,
 ) int {
 	if terminalWidth <= 0 {
@@ -183,7 +183,7 @@ func setInteractiveSearchFocus(
 }
 
 func resizeInteractiveSearch(m Model) Model {
-	searchWidth := interactiveSeachWidth(m.Width)
+	searchWidth := interactiveSearchWidth(m.Width)
 	listHeight := 14
 
 	if m.Height > 0 {

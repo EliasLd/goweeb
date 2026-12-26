@@ -99,3 +99,68 @@ func TestDownloadImagesEmptyURLList(t *testing.T) {
 		t.Fatal("expected the empty URL list to be refused")
 	}
 }
+
+func TestCollectSequentialJPGURLsStopsOnAnEndlessMirror(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			// Every probe answers 200; a real chapter ends
+			// on a 404 at its last page.
+			_, _ = w.Write([]byte("jpeg-bytes"))
+		},
+	))
+	defer server.Close()
+
+	_, err := CollectSequentialJPGURLs(
+		server.URL,
+		logger.New(io.Discard, logger.LevelInfo),
+	)
+	if err == nil {
+		t.Fatal("expected the endless mirror to fail the probe")
+	}
+
+	if !strings.Contains(err.Error(), "exceeded") {
+		t.Errorf("expected the probe-cap error, got %v", err)
+	}
+}
+
+func TestDownloadImagesWithHeadersClearsTheDestination(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("jpeg-bytes"))
+		},
+	))
+	defer server.Close()
+
+	dest := t.TempDir()
+
+	// A folder left behind by an interrupted earlier attempt
+	// carries stale pages a fresh download would not overwrite.
+	stale := filepath.Join(dest, "099.jpg")
+	if err := os.WriteFile(stale, []byte("ghost"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	err := DownloadImagesWithHeaders(
+		[]string{server.URL + "/1"},
+		dest,
+		nil,
+		nil,
+		logger.New(io.Discard, logger.LevelInfo),
+	)
+	if err != nil {
+		t.Fatalf("DownloadImagesWithHeaders() error: %v", err)
+	}
+
+	if _, err := os.Stat(stale); err == nil {
+		t.Error("expected the stale page to be cleared")
+	}
+
+	fresh, err := os.ReadFile(filepath.Join(dest, "001.jpg"))
+	if err != nil {
+		t.Fatalf("read first staged page: %v", err)
+	}
+
+	if string(fresh) != "jpeg-bytes" {
+		t.Errorf("first page = %q, want the downloaded bytes", fresh)
+	}
+}

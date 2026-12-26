@@ -43,7 +43,7 @@ func mangaTitleFromURL(
 }
 
 func New(customDomain string) *Provider {
-	domain := customDomain
+	domain := strings.TrimSpace(customDomain)
 
 	if domain == "" {
 		domain = defaultDomain
@@ -102,10 +102,6 @@ func (p *Provider) ListScanPaths(
 		},
 	}, nil
 }
-
-//TODO:
-// - List Chapters
-// - Download Images
 
 func (p *Provider) ListEntries(
 	workURL string,

@@ -33,8 +33,13 @@ func IsWebP(path string) (bool, error) {
 	defer f.Close()
 
 	header := make([]byte, 12)
-	_, err = f.Read(header)
-	if err != nil {
+
+	if _, err := io.ReadFull(f, header); err != nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			// Too short to be a WebP image.
+			return false, nil
+		}
+
 		return false, err
 	}
 
@@ -48,25 +53,25 @@ func IsWebP(path string) (bool, error) {
 func WebPToJPG(srcPath, destPath string) error {
 	f, err := os.Open(srcPath)
 	if err != nil {
-		return fmt.Errorf("Failed to open WebP file: %w", err)
+		return fmt.Errorf("failed to open WebP file: %w", err)
 	}
 	defer f.Close()
 
 	img, err := webp.Decode(f)
 	if err != nil {
-		return fmt.Errorf("Failed to decode WebP image: %w", err)
+		return fmt.Errorf("failed to decode WebP image: %w", err)
 	}
 
 	out, err := os.Create(destPath)
 	if err != nil {
-		return fmt.Errorf("Failed to create JPEG file: %w", err)
+		return fmt.Errorf("failed to create JPEG file: %w", err)
 	}
 	defer out.Close()
 
 	// Encode image into JPEG format
 	opt := jpeg.Options{Quality: 90}
 	if err := jpeg.Encode(out, img, &opt); err != nil {
-		return fmt.Errorf("Failed to encode JPEG: %w", err)
+		return fmt.Errorf("failed to encode JPEG: %w", err)
 	}
 
 	return nil
@@ -175,11 +180,11 @@ func ImagesToPDF(imagesDir, outputPDFPath string, log *logger.Logger) error {
 	imageFiles, err := listImageFiles(imagesDir)
 	if err != nil {
 		log.Error("Failed to read image dir: %v", err)
-		return fmt.Errorf("Failed to read image dir: %v", err)
+		return fmt.Errorf("failed to read image dir: %v", err)
 	}
 
 	if len(imageFiles) == 0 {
-		return fmt.Errorf("No JPG files found in %s", imagesDir)
+		return fmt.Errorf("no JPG files found in %s", imagesDir)
 	}
 
 	pdf := gopdf.GoPdf{}
@@ -193,7 +198,7 @@ func ImagesToPDF(imagesDir, outputPDFPath string, log *logger.Logger) error {
 		if strings.HasSuffix(lower, ".webp") || strings.HasSuffix(lower, ".jpg") {
 			isWebP, err := IsWebP(imagePath)
 			if err != nil {
-				return fmt.Errorf("Failed to check whether %s is WebP: %v", imagePath, err)
+				return fmt.Errorf("failed to check whether %s is WebP: %v", imagePath, err)
 			}
 			if isWebP {
 				err := WebPToJPG(imagePath, imagePath)
@@ -225,13 +230,13 @@ func ImagesToPDF(imagesDir, outputPDFPath string, log *logger.Logger) error {
 
 		imageFile, err := os.Open(imagePath)
 		if err != nil {
-			return fmt.Errorf("Failed to open image %s: %w", imageName, err)
+			return fmt.Errorf("failed to open image %s: %w", imageName, err)
 		}
 
 		imageConfig, _, err := image.DecodeConfig(imageFile)
 		imageFile.Close()
 		if err != nil {
-			return fmt.Errorf("Failed to decode image %s: %w", imageName, err)
+			return fmt.Errorf("failed to decode image %s: %w", imageName, err)
 		}
 
 		width := float64(imageConfig.Width)
@@ -244,14 +249,14 @@ func ImagesToPDF(imagesDir, outputPDFPath string, log *logger.Logger) error {
 
 		err = pdf.Image(imagePath, 0, 0, &gopdf.Rect{W: width, H: height})
 		if err != nil {
-			return fmt.Errorf("Error adding image %s: %w", imageName, err)
+			return fmt.Errorf("failed to add image %s: %w", imageName, err)
 		}
 	}
 
 	// Save newly created PDF file
 	if err := pdf.WritePdf(outputPDFPath); err != nil {
 		log.Error("Failed to write PDF: %v", err)
-		return fmt.Errorf("Failed to write PDF: %w", err)
+		return fmt.Errorf("failed to write PDF: %w", err)
 	}
 
 	log.Debug("PDF generated at: %s\n", outputPDFPath)

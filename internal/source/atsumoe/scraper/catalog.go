@@ -3,12 +3,12 @@ package atsumoescraper
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/EliasLd/goweeb/internal/httpx"
 	"github.com/EliasLd/goweeb/internal/logger"
 )
 
@@ -120,43 +120,43 @@ func SearchCatalog(
 		Timeout: 15 * time.Second,
 	}
 
-	resp, err := client.Do(req)
+	result, err := httpx.ReadAll(client, req, log)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"failed to fetch Atsu.moe catalog: %w",
 			err,
 		)
 	}
-	defer resp.Body.Close()
 
 	if log != nil {
 		log.Debug(
 			"Atsu.moe catalog response status: %d\n",
-			resp.StatusCode,
+			result.StatusCode,
 		)
 	}
 
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(
-			io.LimitReader(resp.Body, 4096),
-		)
+	if result.StatusCode != http.StatusOK {
+		excerpt := strings.TrimSpace(string(result.Body))
+
+		if len(excerpt) > maxErrorBodyBytes {
+			excerpt = excerpt[:maxErrorBodyBytes]
+		}
 
 		return nil, fmt.Errorf(
-			"Atsu.moe catalog returned status %d: %s",
-			resp.StatusCode,
-			strings.TrimSpace(string(body)),
+			"atsu.moe catalog returned status %d: %s",
+			result.StatusCode,
+			excerpt,
 		)
 	}
 
-	body, err := io.ReadAll(
-		io.LimitReader(resp.Body, maxResponseBytes),
-	)
-	if err != nil {
+	if len(result.Body) > maxResponseBytes {
 		return nil, fmt.Errorf(
-			"failed to read Atsu.moe catalog response: %w",
-			err,
+			"atsu.moe catalog response too large: %d bytes",
+			len(result.Body),
 		)
 	}
+
+	body := result.Body
 
 	var payload searchResponse
 	if err := json.Unmarshal(body, &payload); err != nil {

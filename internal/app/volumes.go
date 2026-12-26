@@ -358,7 +358,7 @@ func downloadVolumes(
 	if opts.CBZ || opts.EPUB || opts.EbookFriendly {
 		if err := os.MkdirAll(
 			opts.ScanDir,
-			os.ModePerm,
+			0o755,
 		); err != nil {
 			log.Error(
 				"Failed to create output dir: %v\n",
@@ -448,7 +448,7 @@ func downloadVolumes(
 		rootImagesDir := filepath.Join(
 			homeDir,
 			"Images",
-			opts.Slug,
+			sanitizeSegment(opts.Slug),
 		)
 
 		log.Debug(
@@ -488,7 +488,7 @@ func bundleVolume(
 	staging := filepath.Join(
 		homeDir,
 		"Images",
-		opts.Slug,
+		sanitizeSegment(opts.Slug),
 		label,
 	)
 
@@ -594,7 +594,7 @@ func bundleVolume(
 	// The archive may sit in a per-series subdirectory.
 	if err := os.MkdirAll(
 		filepath.Dir(archivePath),
-		os.ModePerm,
+		0o755,
 	); err != nil {
 		log.Error(
 			"Failed to create output dir: %v\n",
@@ -688,7 +688,7 @@ func downloadVolumeArtifacts(
 
 	if err := os.MkdirAll(
 		volumeDir,
-		os.ModePerm,
+		0o755,
 	); err != nil {
 		log.Error(
 			"Failed to create output dir: %v\n",
@@ -773,7 +773,7 @@ func downloadVolumeArtifacts(
 		imageDir := filepath.Join(
 			homeDir,
 			"Images",
-			opts.Slug,
+			sanitizeSegment(opts.Slug),
 			entry.Number.String(),
 		)
 
@@ -807,6 +807,8 @@ func downloadVolumeArtifacts(
 				"Failed to create PDF: %v\n",
 				err,
 			)
+
+			_ = os.Remove(pdfPath)
 
 			continue
 		}

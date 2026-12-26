@@ -24,6 +24,9 @@ profile.cov
 go.work
 go.work.sum
 
+# Local download attempts used while testing by hand
+/test/
+
 # env file
 .env
 

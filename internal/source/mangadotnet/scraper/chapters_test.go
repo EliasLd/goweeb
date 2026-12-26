@@ -8,11 +8,6 @@ import (
 	"testing"
 )
 
-const (
-	ch1UserID = "888840"
-	ch1ScrID  = "798152"
-)
-
 func chaptersHandler(t *testing.T, gotPath, gotQuery *string, body string) http.HandlerFunc {
 	t.Helper()
 

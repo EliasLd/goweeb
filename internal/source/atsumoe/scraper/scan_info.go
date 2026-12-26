@@ -114,7 +114,7 @@ func GetMangaTitle(
 
 	if title == "" {
 		return "", fmt.Errorf(
-			"Atsu.moe manga info has no title: %s",
+			"the Atsu.moe manga info carries no title: %s",
 			mangaID,
 		)
 	}

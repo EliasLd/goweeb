@@ -45,10 +45,6 @@ var (
 	highlightStyle = lipgloss.NewStyle().
 			Foreground(accentColor)
 
-	mutedStyle = lipgloss.NewStyle().
-			Foreground(mutedColor).
-			Faint(true)
-
 	errorStyle = lipgloss.NewStyle().
 			Foreground(errorColor)
 )

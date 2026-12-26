@@ -234,7 +234,7 @@ func volumeEntries(
 	entries := make([]sourcetypes.Entry, 0, len(chapters))
 	numbers := make(map[common.ChapterNumber]struct{}, len(chapters))
 
-	for _, chapter := range data.Chapters {
+	for _, chapter := range chapters {
 		if chapter.ID == "" {
 			return nil, "chapter without an id"
 		}
