@@ -33,8 +33,13 @@ func IsWebP(path string) (bool, error) {
 	defer f.Close()
 
 	header := make([]byte, 12)
-	_, err = f.Read(header)
-	if err != nil {
+
+	if _, err := io.ReadFull(f, header); err != nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			// Too short to be a WebP image.
+			return false, nil
+		}
+
 		return false, err
 	}
 
