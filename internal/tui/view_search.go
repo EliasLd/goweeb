@@ -190,7 +190,7 @@ func viewInteractiveSearch(
 		b.WriteString(listView)
 	}
 
-	searchWidth := interactiveSeachWidth(m.Width)
+	searchWidth := interactiveSearchWidth(m.Width)
 
 	content :=
 		interactiveSearchViewStyle.
