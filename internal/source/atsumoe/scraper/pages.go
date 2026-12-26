@@ -163,14 +163,14 @@ func readChapterIDs(
 
 	if mangaID == "" {
 		return "", "", fmt.Errorf(
-			"Atsu.moe entry URL has no mangaId query parameter: %q",
+			"the Atsu.moe entry URL carries no mangaId query parameter: %q",
 			entryURL,
 		)
 	}
 
 	if chapterID == "" {
 		return "", "", fmt.Errorf(
-			"Atsu.moe entry URL has no chapterId query parameter: %q",
+			"the Atsu.moe entry URL carries no chapterId query parameter: %q",
 			entryURL,
 		)
 	}

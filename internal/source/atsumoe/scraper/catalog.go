@@ -143,7 +143,7 @@ func SearchCatalog(
 		}
 
 		return nil, fmt.Errorf(
-			"Atsu.moe catalog returned status %d: %s",
+			"atsu.moe catalog returned status %d: %s",
 			result.StatusCode,
 			excerpt,
 		)
@@ -151,7 +151,7 @@ func SearchCatalog(
 
 	if len(result.Body) > maxResponseBytes {
 		return nil, fmt.Errorf(
-			"Atsu.moe catalog response too large: %d bytes",
+			"atsu.moe catalog response too large: %d bytes",
 			len(result.Body),
 		)
 	}

@@ -160,7 +160,7 @@ func apiGet(
 		}
 
 		return nil, fmt.Errorf(
-			"Atsu.moe %s returned status %d: %s",
+			"atsu.moe %s returned status %d: %s",
 			name,
 			result.StatusCode,
 			excerpt,
@@ -169,7 +169,7 @@ func apiGet(
 
 	if len(result.Body) > maxResponseBytes {
 		return nil, fmt.Errorf(
-			"Atsu.moe %s response too large: %d bytes",
+			"atsu.moe %s response too large: %d bytes",
 			name,
 			len(result.Body),
 		)
