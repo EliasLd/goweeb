@@ -17,7 +17,7 @@ type Provider struct {
 }
 
 func New(customDomain string) *Provider {
-	domain := customDomain
+	domain := strings.TrimSpace(customDomain)
 
 	if domain == "" {
 		domain = defaultDomain
