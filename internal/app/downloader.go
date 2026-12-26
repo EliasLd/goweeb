@@ -207,7 +207,7 @@ func downloadEntries(
 	if opts.EbookFriendly || opts.CBZ || opts.EPUB {
 		if err := os.MkdirAll(
 			opts.ScanDir,
-			os.ModePerm,
+			0o755,
 		); err != nil {
 			log.Error(
 				"Failed to create output dir: %v\n",
@@ -340,7 +340,7 @@ func downloadEntries(
 			// The archive may sit in a per-series subdirectory.
 			if err := os.MkdirAll(
 				filepath.Dir(cbzPath),
-				os.ModePerm,
+				0o755,
 			); err != nil {
 				log.Error(
 					"Failed to create output dir: %v\n",
@@ -431,7 +431,7 @@ func downloadEntries(
 			// The archive may sit in a per-series subdirectory.
 			if err := os.MkdirAll(
 				filepath.Dir(epubPath),
-				os.ModePerm,
+				0o755,
 			); err != nil {
 				log.Error(
 					"Failed to create output dir: %v\n",
@@ -519,7 +519,7 @@ func downloadEntries(
 		// The archive may sit in a per-series subdirectory.
 		if err := os.MkdirAll(
 			filepath.Dir(pdfPath),
-			os.ModePerm,
+			0o755,
 		); err != nil {
 			log.Error(
 				"Failed to create output dir: %v\n",

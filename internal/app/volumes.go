@@ -358,7 +358,7 @@ func downloadVolumes(
 	if opts.CBZ || opts.EPUB || opts.EbookFriendly {
 		if err := os.MkdirAll(
 			opts.ScanDir,
-			os.ModePerm,
+			0o755,
 		); err != nil {
 			log.Error(
 				"Failed to create output dir: %v\n",
@@ -594,7 +594,7 @@ func bundleVolume(
 	// The archive may sit in a per-series subdirectory.
 	if err := os.MkdirAll(
 		filepath.Dir(archivePath),
-		os.ModePerm,
+		0o755,
 	); err != nil {
 		log.Error(
 			"Failed to create output dir: %v\n",
@@ -688,7 +688,7 @@ func downloadVolumeArtifacts(
 
 	if err := os.MkdirAll(
 		volumeDir,
-		os.ModePerm,
+		0o755,
 	); err != nil {
 		log.Error(
 			"Failed to create output dir: %v\n",

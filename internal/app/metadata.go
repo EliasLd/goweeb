@@ -118,7 +118,7 @@ func downloadAndRecordCover(
 ) {
 	// The cover lands next to the manifest, whose directory may not
 	// exist yet (the first chapter may not have been written).
-	if err := os.MkdirAll(filepath.Dir(coverBase), os.ModePerm); err != nil {
+	if err := os.MkdirAll(filepath.Dir(coverBase), 0o755); err != nil {
 		log.Debug(
 			"Failed to create the cover directory: %v\n",
 			err,
