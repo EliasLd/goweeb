@@ -519,7 +519,8 @@ func epubCover(
 
 	// The cover may itself be WebP or a 16-bit PNG under any
 	// extension; the conversion result lands inside the staging
-	// folder, which the caller removes afterwards.
+	// folder, which the caller removes afterwards. It is written
+	// after the page listing ran, so it can never enter it.
 	transcoded := filepath.Join(imagesDir, "cover-transcode.jpg")
 
 	if webp, _ := IsWebP(source); webp {

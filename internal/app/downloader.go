@@ -1161,6 +1161,8 @@ func RunWithWorkflow(
 		log,
 	)
 
+	// This exact line is what the TUI keys its completion notice
+	// on; keep it in sync with the TUI's log handler.
 	log.Info(
 		"Finished downloading\n",
 	)
