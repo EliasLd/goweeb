@@ -14,11 +14,11 @@ import (
 
 // Version is the running goweeb version, "develop" when the build
 // carried no injection.
+var Version = "develop"
 
 // readBuildInfo mirrors debug.ReadBuildInfo and is swappable in
 // tests.
 var readBuildInfo = debug.ReadBuildInfo
-var Version = "develop"
 
 // String returns the version of the running goweeb: the build-time
 // injected tag, else the version recorded in the build information —
