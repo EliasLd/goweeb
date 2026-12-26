@@ -145,7 +145,11 @@ func configureUsage() {
 		fmt.Fprintln(out, "Output:")
 		fmt.Fprintln(out, "  --scan-dir <directory>")
 		fmt.Fprintln(out, "  -d <directory>")
-		fmt.Fprintln(out, "      Output directory (default: ", defaultScanDir, ")")
+		fmt.Fprintf(
+			out,
+			"      Output directory (default: %s)\n",
+			defaultScanDir,
+		)
 		fmt.Fprintln(out)
 
 		fmt.Fprintln(out, "  --ebook-friendly")
