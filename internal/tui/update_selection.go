@@ -17,7 +17,9 @@ func handleProviderSelectionUpdate(
 	var cmd tea.Cmd
 
 	providerModel, cmd := m.ProviderSelectionModel.Update(msg)
-	m.ProviderSelectionModel = providerModel.(ProviderSelectionModel)
+	if provider, ok := providerModel.(ProviderSelectionModel); ok {
+		m.ProviderSelectionModel = provider
+	}
 
 	if m.ProviderSelectionModel.Confirmed {
 		newProvider := m.ProviderSelectionModel.SelectedID
@@ -146,8 +148,9 @@ func handleSelectionUpdate(
 	selectionModel, cmd :=
 		m.SelectionModel.Update(msg)
 
-	m.SelectionModel =
-		selectionModel.(SelectionModel)
+	if selection, ok := selectionModel.(SelectionModel); ok {
+		m.SelectionModel = selection
+	}
 
 	if m.SelectionModel.Selected != "" {
 		m.SelectedScanPath =

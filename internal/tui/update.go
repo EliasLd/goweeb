@@ -16,8 +16,12 @@ func Update(
 		alertModel, cmd :=
 			m.AlertModel.Update(msg)
 
-		m.AlertModel =
-			alertModel.(bubbleup.AlertModel)
+		// The nested models return themselves through the
+		// tea.Model interface; a failed match keeps the
+		// current state instead of panicking.
+		if alert, ok := alertModel.(bubbleup.AlertModel); ok {
+			m.AlertModel = alert
+		}
 
 		alertCmd = cmd
 	}
