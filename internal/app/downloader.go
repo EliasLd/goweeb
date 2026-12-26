@@ -375,6 +375,11 @@ func downloadEntries(
 					err,
 				)
 
+				// A failed packing may leave a partial
+				// archive behind; bundles are
+				// all-or-nothing on disk too.
+				_ = os.Remove(cbzPath)
+
 				continue
 			}
 
@@ -463,6 +468,8 @@ func downloadEntries(
 					err,
 				)
 
+				_ = os.Remove(epubPath)
+
 				continue
 			}
 
@@ -540,6 +547,8 @@ func downloadEntries(
 				"Failed to create PDF: %v\n",
 				err,
 			)
+
+			_ = os.Remove(pdfPath)
 
 			continue
 		}

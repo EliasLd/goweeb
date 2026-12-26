@@ -130,6 +130,11 @@ type PageTransform func(pageURL string, data []byte) ([]byte, bool)
 
 // Downloads a list of image URLs with optional custom request headers
 // and an optional per-page byte transform.
+//
+// The destination folder is cleared first: a folder left behind by an
+// interrupted earlier attempt can carry stale pages a fresh download
+// would not overwrite, so those leftovers must not leak into the
+// archive as ghost pages.
 func DownloadImagesWithHeaders(
 	imageURLs []string,
 	destDir string,
@@ -140,6 +145,8 @@ func DownloadImagesWithHeaders(
 	if len(imageURLs) == 0 {
 		return fmt.Errorf("empty image URL list")
 	}
+
+	_ = os.RemoveAll(destDir)
 
 	const defaultDirPerm = 0755
 

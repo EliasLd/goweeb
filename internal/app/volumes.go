@@ -808,6 +808,8 @@ func downloadVolumeArtifacts(
 				err,
 			)
 
+			_ = os.Remove(pdfPath)
+
 			continue
 		}
 
