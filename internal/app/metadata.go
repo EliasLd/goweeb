@@ -181,6 +181,10 @@ func epubCoverPath(
 	opts Options,
 	series string,
 ) string {
+	if ledgerFile == nil {
+		return ""
+	}
+
 	coverBase := coverBasePath(opts.Layout, opts.ScanDir, series)
 	name := ledgerFile.CoverFile()
 
