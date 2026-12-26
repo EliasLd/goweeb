@@ -303,10 +303,12 @@ func downloadEntries(
 		// the archive, then the folder is removed.
 
 		if opts.CBZ {
+			// The staging root keys on the search query, a raw
+			// user input: sanitize it like any other segment.
 			imageDir := filepath.Join(
 				homeDir,
 				"Images",
-				opts.Slug,
+				sanitizeSegment(opts.Slug),
 				chStr,
 			)
 
@@ -397,7 +399,7 @@ func downloadEntries(
 			imageDir := filepath.Join(
 				homeDir,
 				"Images",
-				opts.Slug,
+				sanitizeSegment(opts.Slug),
 				chStr,
 			)
 
@@ -485,7 +487,7 @@ func downloadEntries(
 		imageDir := filepath.Join(
 			homeDir,
 			"Images",
-			opts.Slug,
+			sanitizeSegment(opts.Slug),
 			chStr,
 		)
 
@@ -561,7 +563,7 @@ func downloadEntries(
 		rootImagesDir := filepath.Join(
 			homeDir,
 			"Images",
-			opts.Slug,
+			sanitizeSegment(opts.Slug),
 		)
 
 		log.Debug(

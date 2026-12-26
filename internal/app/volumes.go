@@ -448,7 +448,7 @@ func downloadVolumes(
 		rootImagesDir := filepath.Join(
 			homeDir,
 			"Images",
-			opts.Slug,
+			sanitizeSegment(opts.Slug),
 		)
 
 		log.Debug(
@@ -488,7 +488,7 @@ func bundleVolume(
 	staging := filepath.Join(
 		homeDir,
 		"Images",
-		opts.Slug,
+		sanitizeSegment(opts.Slug),
 		label,
 	)
 
@@ -773,7 +773,7 @@ func downloadVolumeArtifacts(
 		imageDir := filepath.Join(
 			homeDir,
 			"Images",
-			opts.Slug,
+			sanitizeSegment(opts.Slug),
 			entry.Number.String(),
 		)
 
