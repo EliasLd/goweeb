@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,16 +15,6 @@ import (
 	"github.com/EliasLd/goweeb/internal/source/common"
 	sourcetypes "github.com/EliasLd/goweeb/internal/source/types"
 )
-
-func chapterDigits(maxChapter int) int {
-	d := len(fmt.Sprintf("%d", maxChapter))
-
-	if d < 3 {
-		return 3
-	}
-
-	return d
-}
 
 // buildComicInfo assembles the CBZ metadata of one entry.
 //

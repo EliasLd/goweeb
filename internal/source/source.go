@@ -1,7 +1,6 @@
 package source
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 
@@ -89,17 +88,6 @@ var providers = map[string]providerRegistration{
 			return toonkotsu.New(customDomain)
 		},
 	},
-}
-
-func NewSource(name, customDomain string) (sourcetypes.Provider, error) {
-	name = strings.ToLower(strings.TrimSpace(name))
-
-	registration, ok := providers[name]
-	if !ok {
-		return nil, fmt.Errorf("unknown provider: %s", name)
-	}
-
-	return registration.New(customDomain), nil
 }
 
 func AvailableProviders() []ProviderInfo {

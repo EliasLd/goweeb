@@ -82,20 +82,3 @@ func SearchCatalog(domain, query string, log *logger.Logger) ([]MangaResult, err
 
 	return results, nil
 }
-
-func PromptUserToSelectManga(results []MangaResult, log *logger.Logger) (string, error) {
-	items := make([]common.SelectableItem, 0, len(results))
-	for _, r := range results {
-		items = append(items, common.SelectableItem{
-			Label: r.Title,
-			Value: r.URL,
-		})
-	}
-
-	return common.PromptUserToSelect(
-		items,
-		"Multiple results found:",
-		"Select a manga (1-%d) or 0 to cancel: ",
-		log,
-	)
-}

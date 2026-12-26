@@ -103,10 +103,6 @@ func (p *Provider) ListScanPaths(
 	}, nil
 }
 
-//TODO:
-// - List Chapters
-// - Download Images
-
 func (p *Provider) ListEntries(
 	workURL string,
 	scanPath string,

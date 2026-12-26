@@ -10,7 +10,6 @@ import (
 
 	"github.com/EliasLd/goweeb/internal/httpx"
 	"github.com/EliasLd/goweeb/internal/logger"
-	"github.com/EliasLd/goweeb/internal/source/common"
 	"github.com/PuerkitoBio/goquery"
 )
 
@@ -173,19 +172,4 @@ func GetAllScanPaths(mangaURL string, log *logger.Logger) ([]ScanPathResult, err
 // example panneauScan("nom", "scan/vf") inside a JS comment).
 func isPlaceholderLabel(label string) bool {
 	return label == "nom" || label == "url"
-}
-
-// Displays scan options and asks user to choose
-func PromptUserToSelectScanPath(scanPaths []ScanPathResult, log *logger.Logger) (string, error) {
-	items := make([]common.SelectableItem, 0, len(scanPaths))
-	for _, sp := range scanPaths {
-		items = append(items, common.SelectableItem{Label: sp.Label, Value: sp.Path})
-	}
-
-	return common.PromptUserToSelect(
-		items,
-		"Multiple scan versions found:",
-		"Select a scan version (1-%d) or 0 to cancel: ",
-		log,
-	)
 }

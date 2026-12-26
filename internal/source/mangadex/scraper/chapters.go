@@ -82,9 +82,9 @@ func GetScanInfo(
 	mangaName := mangaDetail.Name
 	resetsOnNewVolume := mangaDetail.ResetsOnNewVolume
 
-	// goweeb currently represents chapter numbers as a single int.
-	// If a manga restarts chapter numbering for every volume, range
-	// selection would become ambiguous.
+	// Chapter numbering that restarts per volume cannot share one
+	// canonical chapter list: the same number names a different
+	// chapter in each volume, and range selection with it.
 	if resetsOnNewVolume {
 		return nil, fmt.Errorf(
 			"MangaDex manga %q resets chapter numbers on new volumes, which is not supported yet",
@@ -117,12 +117,11 @@ func GetScanInfo(
 	// MangaDex can contain several translations of the exact same
 	// chapter in the same language, uploaded by different groups.
 	//
-	// goweeb currently expects one Entry per chapter number, so keep
+	// goweeb expects one Entry per chapter number, so keep
 	// the most recently published version.
 	chaptersByNumber := make(map[common.ChapterNumber]ChapterInfo)
 
 	offset := 0
-	skippedNonInteger := 0
 
 	for {
 		requestURL := *feedURL
@@ -362,13 +361,6 @@ func GetScanInfo(
 		len(chapters),
 		language,
 	)
-
-	if skippedNonInteger > 0 {
-		log.Debug(
-			"Skipped %d non-integer MangaDex chapter(s)\n",
-			skippedNonInteger,
-		)
-	}
 
 	return &ScanInfo{
 		MangaName: mangaName,

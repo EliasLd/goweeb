@@ -11,21 +11,6 @@ import (
 	"github.com/EliasLd/goweeb/internal/logger"
 )
 
-// Downloads chapter images using an exact base URL.
-func DownloadChapterFromBaseURL(
-	baseURL, chapter, destDir string,
-	log *logger.Logger,
-) error {
-	chapterURL := fmt.Sprintf("%s/%s", baseURL, chapter)
-
-	urls, err := CollectSequentialJPGURLs(chapterURL, log)
-	if err != nil {
-		return err
-	}
-
-	return DownloadImages(urls, destDir, log)
-}
-
 // maxProbedPages bounds the 1.jpg, 2.jpg, … walk: real chapters
 // carry a few hundred pages, so a mirror still answering 200 past
 // this point is malfunctioning rather than serving one.
